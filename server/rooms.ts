@@ -83,7 +83,7 @@ export async function joinRoom(input:string){
 
 export async function authenticate(code:string,token:string){
  const normalized=code.trim().toUpperCase();
- if(memoryMode){const room=testRooms.get(normalized);if(!room||room.expiresAt<Date.now())return null;const p=[...room.participants.values()].find(x=>x.tokenHash===hash(token));if(!p)return null;p.lastSeen=Date.now();return{room,participant:p};}
+ if(memoryMode){const room=testRooms.get(normalized);if(!room||room.expiresAt<Date.now())return null;const p=[...room.participants.values()].find(x=>x.tokenHash===hash(token));if(!p)return null;p.lastSeen=Date.now();p.everConnected=true;return{room,participant:p};}
  const result=await getPool().query(`SELECT p.id,p.token_hash,r.created_at,r.expires_at
   FROM radio.participants p JOIN radio.rooms r ON r.code=p.room_code
   WHERE p.room_code=$1 AND p.token_hash=$2 AND r.expires_at>now()`,[normalized,hash(token)]);
@@ -113,10 +113,10 @@ export async function releaseRoom(code:string,token:string){
 }
 
 export async function cleanup(){
- if(memoryMode){const now=Date.now();for(const [code,room] of testRooms){if(room.expiresAt<=now){testRooms.delete(code);continue;}for(const [id,p] of room.participants)if(!p.ws&&now-p.lastSeen>=GRACE)room.participants.delete(id);if(room.participants.size===0)testRooms.delete(code);}return;}
+ if(memoryMode){const now=Date.now();for(const [code,room] of testRooms){if(room.expiresAt<=now){testRooms.delete(code);continue;}for(const [id,p] of room.participants)if(p.everConnected&&!p.ws&&now-p.lastSeen>=GRACE)room.participants.delete(id);if(room.participants.size===0)testRooms.delete(code);}return;}
  const db=getPool();
  await db.query("DELETE FROM radio.rooms WHERE expires_at<=now()");
- await db.query("DELETE FROM radio.participants WHERE connected=false AND last_seen<now()-interval '45 seconds'");
+ await db.query("DELETE FROM radio.participants WHERE connected=false AND ever_connected=true AND last_seen<now()-interval '45 seconds'");
  await db.query("DELETE FROM radio.rooms r WHERE NOT EXISTS(SELECT 1 FROM radio.participants p WHERE p.room_code=r.code)");
  for(const [code,room] of localRooms){const alive=await db.query("SELECT id FROM radio.participants WHERE room_code=$1",[code]);const ids=new Set(alive.rows.map((x:any)=>x.id));for(const id of room.participants.keys())if(!ids.has(id))room.participants.delete(id);if(!ids.size)localRooms.delete(code);}
 }
