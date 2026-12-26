@@ -8,7 +8,8 @@ type Room={code:string;participants:Map<string,Participant>;createdAt:number;exp
 const TTL=60*60*1000, GRACE=45*1000;
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
 const makeCode=()=>"MR-"+nanoid(5).toUpperCase();
-const memoryMode=process.env.NODE_ENV==="test"||!process.env.DATABASE_URL;
+const testMode=process.env.NODE_ENV==="test";
+const memoryMode=!process.env.DATABASE_URL||process.env.ROOMS_TEST_MEMORY==="1";
 const testRooms=new Map<string,Room>();
 const localRooms=new Map<string,Room>();
 let pool:Pool|undefined;
@@ -39,9 +40,7 @@ export async function initDatabase(){
  await pool.query("CREATE INDEX IF NOT EXISTS radio_participants_room_idx ON radio.participants(room_code)");
  await pool.query("CREATE INDEX IF NOT EXISTS radio_rooms_expiry_idx ON radio.rooms(expires_at)");
  // After a process restart, old sockets no longer exist. Give participants a short reconnect window.
- await pool.query("UPDATE radio.participants SET connected=false,last_seen=now()");
- const timer=setInterval(()=>{void cleanup().catch(e=>console.error("radio cleanup failed",e));},10000);
- timer.unref();
+ if(!testMode){await pool.query("UPDATE radio.participants SET connected=false,last_seen=now()");const timer=setInterval(()=>{void cleanup().catch(e=>console.error("radio cleanup failed",e));},10000);timer.unref();}
 }
 
 export async function createRoom(){
@@ -120,3 +119,5 @@ export async function cleanup(){
  await db.query("DELETE FROM radio.rooms r WHERE NOT EXISTS(SELECT 1 FROM radio.participants p WHERE p.room_code=r.code)");
  for(const [code,room] of localRooms){const alive=await db.query("SELECT id FROM radio.participants WHERE room_code=$1",[code]);const ids=new Set(alive.rows.map((x:any)=>x.id));for(const id of room.participants.keys())if(!ids.has(id))room.participants.delete(id);if(!ids.size)localRooms.delete(code);}
 }
+
+export async function closeDatabase(){if(pool){await pool.end();pool=undefined;}}
