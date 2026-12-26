@@ -1,6 +1,8 @@
 import express from "express";
 import cors from "cors";
 import {createServer} from "node:http";
+import {dirname,resolve} from "node:path";
+import {fileURLToPath} from "node:url";
 import {WebSocketServer,WebSocket} from "ws";
 import {z} from "zod";
 import {rateLimit} from "express-rate-limit";
@@ -15,6 +17,15 @@ app.get("/api/ice",async(_req,res)=>{const fallback:any[]=[{urls:"stun:stun.l.go
 app.post("/api/rooms",async(_req,res)=>{try{res.status(201).json(await createRoom());}catch(e){console.error("create room failed",e);res.status(503).json({error:"تعذر إنشاء الموجة حالياً"});}});
 app.delete("/api/rooms/:code",async(req,res)=>{const token=req.header("x-room-token")||"";if(token.length<32)return res.status(401).json({error:"رمز التفويض غير صالح"});try{if(!await releaseRoom(req.params.code,token))return res.status(404).json({error:"الموجة غير موجودة أو لا تملك صلاحية إنهائها"});return res.status(204).end();}catch(e){console.error("release room failed",e);return res.status(503).json({error:"تعذر إنهاء الموجة حالياً"});}});
 app.post("/api/rooms/join",async(req,res)=>{const v=z.object({code:z.string().min(5).max(12)}).safeParse(req.body);if(!v.success)return res.status(400).json({error:"رمز الموجة غير صالح"});try{res.json(await joinRoom(v.data.code));}catch(e){res.status(e instanceof Error&&e.message.includes("غير موجودة")?404:409).json({error:e instanceof Error?e.message:"تعذر الانضمام"});}});
+// Serve the compiled Vite frontend from the production build directory.
+// This file runs from dist-server/, so ../dist is the generated browser app.
+const webRoot=resolve(dirname(fileURLToPath(import.meta.url)),"../dist");
+app.use(express.static(webRoot,{index:false,fallthrough:true}));
+app.get("*",(req,res,next)=>{
+  if(req.path.startsWith("/api/")||req.path==="/signal")return next();
+  res.sendFile(resolve(webRoot,"index.html"),err=>{if(err)next(err);});
+});
+
 const server=createServer(app),wss=new WebSocketServer({noServer:true,maxPayload:16384});
 server.on("upgrade",(req,socket,head)=>{const u=new URL(req.url||"/","http://localhost");if(u.pathname!=="/signal"){socket.destroy();return;}const origin=req.headers.origin;if(origin&&!allowed.includes(origin)){socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");socket.destroy();return;}wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));});
 wss.on("connection",(ws:WebSocket,req)=>{void(async()=>{const u=new URL(req.url||"/","http://localhost"),code=u.searchParams.get("code")||"",token=u.searchParams.get("token")||"",auth=await authenticate(code,token);if(!auth){ws.close(1008,"unauthorized");return;}const room=auth.room,p=auth.participant;if(p.ws?.readyState===WebSocket.OPEN)p.ws.close(4001,"replaced");p.ws=ws;const peers=[...room.participants.values()].filter(x=>x.id!==p.id);if(peers.length){const offerer=peers[0].id<p.id?peers[0].id:p.id;ws.send(JSON.stringify({type:"peer-joined",offerer}));peers.forEach(x=>x.ws?.send(JSON.stringify({type:"peer-joined",offerer})));} 
