@@ -1,9 +1,9 @@
 import { nanoid } from "nanoid";
 import { createHash, randomBytes } from "node:crypto";
-import { Pool, type PoolClient } from "pg";
+import { Pool } from "pg";
 import type { WebSocket } from "ws";
 
-type Participant={id:string;tokenHash:string;ws?:WebSocket;lastSeen:number};
+type Participant={id:string;tokenHash:string;ws?:WebSocket;lastSeen:number;everConnected?:boolean};
 type Room={code:string;participants:Map<string,Participant>;createdAt:number;expiresAt:number};
 const TTL=60*60*1000, GRACE=45*1000;
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
@@ -32,8 +32,10 @@ export async function initDatabase(){
   room_code text NOT NULL REFERENCES radio.rooms(code) ON DELETE CASCADE,
   token_hash char(64) NOT NULL,
   last_seen timestamptz NOT NULL DEFAULT now(),
-  connected boolean NOT NULL DEFAULT false
+  connected boolean NOT NULL DEFAULT false,
+  ever_connected boolean NOT NULL DEFAULT false
  )`);
+ await pool.query("ALTER TABLE radio.participants ADD COLUMN IF NOT EXISTS ever_connected boolean NOT NULL DEFAULT false");
  await pool.query("CREATE INDEX IF NOT EXISTS radio_participants_room_idx ON radio.participants(room_code)");
  await pool.query("CREATE INDEX IF NOT EXISTS radio_rooms_expiry_idx ON radio.rooms(expires_at)");
  // After a process restart, old sockets no longer exist. Give participants a short reconnect window.
@@ -62,12 +64,12 @@ export async function createRoom(){
 
 export async function joinRoom(input:string){
  const code=input.trim().toUpperCase(),participantId=nanoid(16),token=tokenFor(),now=Date.now();
- if(testMode){const room=testRooms.get(code);if(!room||room.expiresAt<now){testRooms.delete(code);throw new Error("الموجة غير موجودة أو انتهت صلاحيتها");}for(const [id,p] of room.participants)if(!p.ws&&now-p.lastSeen>=GRACE)room.participants.delete(id);if(room.participants.size>=2)throw new Error("هذه الموجة محجوزة بالفعل لشخصين");room.participants.set(participantId,newParticipant(participantId,token));return{code,participantId,token};}
+ if(testMode){const room=testRooms.get(code);if(!room||room.expiresAt<now){testRooms.delete(code);throw new Error("الموجة غير موجودة أو انتهت صلاحيتها");}for(const [id,p] of room.participants)if(p.everConnected&&!p.ws&&now-p.lastSeen>=GRACE)room.participants.delete(id);if(room.participants.size>=2)throw new Error("هذه الموجة محجوزة بالفعل لشخصين");room.participants.set(participantId,newParticipant(participantId,token));return{code,participantId,token};}
  const client=await getPool().connect();
  try{await client.query("BEGIN");
   const room=await client.query("SELECT code,created_at,expires_at FROM radio.rooms WHERE code=$1 AND expires_at>now() FOR UPDATE",[code]);
   if(!room.rowCount){await client.query("ROLLBACK");throw new Error("الموجة غير موجودة أو انتهت صلاحيتها");}
-  await client.query("DELETE FROM radio.participants WHERE room_code=$1 AND connected=false AND last_seen<now()-interval '45 seconds'",[code]);
+  await client.query("DELETE FROM radio.participants WHERE room_code=$1 AND connected=false AND ever_connected=true AND last_seen<now()-interval '45 seconds'",[code]);
   const count=await client.query("SELECT count(*)::int AS n FROM radio.participants WHERE room_code=$1",[code]);
   if(count.rows[0].n>=2){await client.query("ROLLBACK");throw new Error("هذه الموجة محجوزة بالفعل لشخصين");}
   await client.query("INSERT INTO radio.participants(id,room_code,token_hash,last_seen,connected) VALUES($1,$2,$3,now(),false)",[participantId,code,hash(token)]);
@@ -86,11 +88,11 @@ export async function authenticate(code:string,token:string){
   FROM radio.participants p JOIN radio.rooms r ON r.code=p.room_code
   WHERE p.room_code=$1 AND p.token_hash=$2 AND r.expires_at>now()`,[normalized,hash(token)]);
  if(!result.rowCount)return null;
- await getPool().query("UPDATE radio.participants SET connected=true,last_seen=now() WHERE id=$1",[result.rows[0].id]);
+ await getPool().query("UPDATE radio.participants SET connected=true,ever_connected=true,last_seen=now() WHERE id=$1",[result.rows[0].id]);
  const row=result.rows[0],room=localRooms.get(normalized)||{code:normalized,participants:new Map<string,Participant>(),createdAt:Date.parse(row.created_at),expiresAt:Date.parse(row.expires_at)};
- const dbPeers=await getPool().query("SELECT id,token_hash,last_seen FROM radio.participants WHERE room_code=$1",[normalized]);
+ const dbPeers=await getPool().query("SELECT id,token_hash,last_seen,ever_connected FROM radio.participants WHERE room_code=$1",[normalized]);
  const ids=new Set<string>();
- for(const peer of dbPeers.rows){ids.add(peer.id);const existing=room.participants.get(peer.id);if(existing){existing.tokenHash=peer.token_hash;existing.lastSeen=Date.parse(peer.last_seen);}else room.participants.set(peer.id,{id:peer.id,tokenHash:peer.token_hash,lastSeen:Date.parse(peer.last_seen)});}
+ for(const peer of dbPeers.rows){ids.add(peer.id);const existing=room.participants.get(peer.id);if(existing){existing.tokenHash=peer.token_hash;existing.lastSeen=Date.parse(peer.last_seen);}else room.participants.set(peer.id,{id:peer.id,tokenHash:peer.token_hash,lastSeen:Date.parse(peer.last_seen),everConnected:peer.ever_connected});}
  for(const id of room.participants.keys())if(!ids.has(id))room.participants.delete(id);
  localRooms.set(normalized,room);
  const participant=room.participants.get(row.id)!;participant.lastSeen=Date.now();
