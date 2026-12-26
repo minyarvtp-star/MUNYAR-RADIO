@@ -26,11 +26,49 @@ app.get("*",(req,res,next)=>{
   res.sendFile(resolve(webRoot,"index.html"),err=>{if(err)next(err);});
 });
 
+// Baseline browser security headers. WebRTC media itself is protected by DTLS-SRTP.
+app.use((_req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("Permissions-Policy","camera=(), microphone=(self), geolocation=()");res.setHeader("Cross-Origin-Opener-Policy","same-origin");res.setHeader("Cross-Origin-Resource-Policy","same-origin");next();});
 const server=createServer(app),wss=new WebSocketServer({noServer:true,maxPayload:16384});
-server.on("upgrade",(req,socket,head)=>{const u=new URL(req.url||"/","http://localhost");if(u.pathname!=="/signal"){socket.destroy();return;}const origin=req.headers.origin;if(origin&&!allowed.includes(origin)){socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");socket.destroy();return;}wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));});
-wss.on("connection",(ws:WebSocket,req)=>{void(async()=>{const u=new URL(req.url||"/","http://localhost"),code=u.searchParams.get("code")||"",token=u.searchParams.get("token")||"",auth=await authenticate(code,token);if(!auth){ws.close(1008,"unauthorized");return;}const room=auth.room,p=auth.participant;if(p.ws?.readyState===WebSocket.OPEN)p.ws.close(4001,"replaced");p.ws=ws;const peers=[...room.participants.values()].filter(x=>x.id!==p.id);if(peers.length){const offerer=peers[0].id<p.id?peers[0].id:p.id;ws.send(JSON.stringify({type:"peer-joined",offerer}));peers.forEach(x=>x.ws?.send(JSON.stringify({type:"peer-joined",offerer})));} 
- ws.on("message",raw=>{let m:any;try{m=JSON.parse(raw.toString());}catch{ws.close(1003,"invalid json");return;}if(m?.type!=="signal"||!m.data||typeof m.data!=="object"||JSON.stringify(m.data).length>12000)return;for(const peer of room.participants.values())if(peer.id!==p.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"signal",data:m.data}));});
- ws.on("close",()=>{if(p.ws===ws)p.ws=undefined;void disconnect(code,p.id).catch(e=>console.error("disconnect failed",e));for(const peer of room.participants.values())if(peer.id!==p.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"peer-left"}));});
- })().catch(e=>{console.error("websocket setup failed",e);ws.close(1011,"server-error");});});
+const ipAttempts=new Map<string,{count:number;reset:number}>();
+server.on("upgrade",(req,socket,head)=>{
+ const u=new URL(req.url||"/","http://localhost"),origin=req.headers.origin||"",ip=(req.headers["x-forwarded-for"]?.toString().split(",")[0]||req.socket.remoteAddress||"unknown").trim(),now=Date.now();
+ if(u.pathname!=="/signal"||!origin||!allowed.includes(origin)){socket.write("HTTP/1.1 403 Forbidden\\r\\n\\r\\n");socket.destroy();return;}
+ const attempt=ipAttempts.get(ip);
+ if(attempt&&attempt.reset>now&&attempt.count>=30){socket.write("HTTP/1.1 429 Too Many Requests\\r\\n\\r\\n");socket.destroy();return;}
+ if(!attempt||attempt.reset<=now)ipAttempts.set(ip,{count:1,reset:now+60_000});else attempt.count++;
+ if(ipAttempts.size>5000)for(const [key,value] of ipAttempts)if(value.reset<=now)ipAttempts.delete(key);
+ wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));
+});
+wss.on("connection",(ws:WebSocket)=>{
+ let room:Awaited<ReturnType<typeof authenticate>> extends infer T ? Exclude<T,null>["room"]|undefined : never;
+ let participant:NonNullable<typeof room>["participants"] extends Map<string,infer P>?P|undefined:never;
+ let authenticated=false,signalCount=0,signalWindow=Date.now();
+ const authTimer=setTimeout(()=>{if(!authenticated)ws.close(1008,"authentication-required");},5000);
+ ws.on("message",raw=>{
+  let message:any;
+  try{message=JSON.parse(raw.toString());}catch{ws.close(1003,"invalid-json");return;}
+  if(!authenticated){
+   if(message?.type!=="auth"||typeof message.code!=="string"||typeof message.token!=="string"||message.code.length>12||message.token.length>128){ws.close(1008,"invalid-auth");return;}
+   void authenticate(message.code,message.token).then(auth=>{
+    if(!auth){ws.close(1008,"unauthorized");return;}
+    room=auth.room;participant=auth.participant;authenticated=true;clearTimeout(authTimer);
+    if(participant.ws&&participant.ws!==ws&&participant.ws.readyState===WebSocket.OPEN)participant.ws.close(4001,"replaced");
+    participant.ws=ws;
+    const peers=[...room.participants.values()].filter(x=>x.id!==participant!.id&&x.ws?.readyState===WebSocket.OPEN);
+    if(peers.length){const offerer=peers[0].id<participant.id?peers[0].id:participant.id;ws.send(JSON.stringify({type:"peer-joined",offerer}));peers.forEach(x=>x.ws?.send(JSON.stringify({type:"peer-joined",offerer}))); }
+   }).catch(error=>{console.error("websocket authentication failed",error);ws.close(1011,"auth-error");});
+   return;
+  }
+  if(message?.type!=="signal"||!message.data||typeof message.data!=="object"||Array.isArray(message.data)){ws.close(1008,"invalid-signal");return;}
+  const now=Date.now();if(now-signalWindow>=10_000){signalWindow=now;signalCount=0;}if(++signalCount>80){ws.close(1008,"signal-rate-limit");return;}
+  const data=message.data;let safe:any;
+  if(data.description&&["offer","answer"].includes(data.description.type)&&typeof data.description.sdp==="string"&&data.description.sdp.length<=10000){safe={description:{type:data.description.type,sdp:data.description.sdp}};}
+  else if(data.candidate&&typeof data.candidate.candidate==="string"&&data.candidate.candidate.length<=2048){safe={candidate:{candidate:data.candidate.candidate,sdpMid:typeof data.candidate.sdpMid==="string"?data.candidate.sdpMid:null,sdpMLineIndex:Number.isInteger(data.candidate.sdpMLineIndex)?data.candidate.sdpMLineIndex:null,usernameFragment:typeof data.candidate.usernameFragment==="string"?data.candidate.usernameFragment:undefined}};}
+  else {ws.close(1008,"invalid-signal-payload");return;}
+  for(const peer of room!.participants.values())if(peer.id!==participant!.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"signal",data:safe}));
+ });
+ ws.on("close",()=>{clearTimeout(authTimer);if(authenticated&&room&&participant){if(participant.ws===ws)participant.ws=undefined;void disconnect(room.code,participant.id).catch(e=>console.error("disconnect failed",e));for(const peer of room.participants.values())if(peer.id!==participant.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"peer-left"}));}});
+ ws.on("error",e=>console.warn("websocket error",e));
+});
 const port=Number(process.env.PORT||8787);
 initDatabase().then(()=>server.listen(port,"0.0.0.0",()=>console.log("MUNYAR RADIO listening on "+port))).catch(e=>{console.error("MUNYAR RADIO database startup failed",e);process.exit(1);});
