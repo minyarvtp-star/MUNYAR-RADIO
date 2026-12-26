@@ -1,5 +1,20 @@
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
-CREATE TABLE IF NOT EXISTS radio_rooms(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),code_hash text NOT NULL UNIQUE,state text NOT NULL CHECK(state IN ('waiting','active','closed')),created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz NOT NULL,CHECK(expires_at>created_at));
-CREATE TABLE IF NOT EXISTS radio_participants(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),room_id uuid NOT NULL REFERENCES radio_rooms(id) ON DELETE CASCADE,participant_token_hash text NOT NULL UNIQUE,joined_at timestamptz NOT NULL DEFAULT now(),last_seen_at timestamptz NOT NULL DEFAULT now(),disconnected_at timestamptz);
-CREATE INDEX IF NOT EXISTS radio_rooms_expiry_idx ON radio_rooms(expires_at);
-CREATE INDEX IF NOT EXISTS radio_participants_room_idx ON radio_participants(room_id);
+CREATE SCHEMA IF NOT EXISTS radio;
+
+CREATE TABLE IF NOT EXISTS radio.rooms (
+  code text PRIMARY KEY,
+  owner_id text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS radio.participants (
+  id text PRIMARY KEY,
+  room_code text NOT NULL REFERENCES radio.rooms(code) ON DELETE CASCADE,
+  token_hash char(64) NOT NULL,
+  last_seen timestamptz NOT NULL DEFAULT now(),
+  connected boolean NOT NULL DEFAULT false,
+  ever_connected boolean NOT NULL DEFAULT false
+);
+
+CREATE INDEX IF NOT EXISTS radio_participants_room_idx ON radio.participants(room_code);
+CREATE INDEX IF NOT EXISTS radio_rooms_expiry_idx ON radio.rooms(expires_at);
