@@ -8,7 +8,7 @@ type Room={code:string;participants:Map<string,Participant>;createdAt:number;exp
 const TTL=60*60*1000, GRACE=45*1000;
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
 const makeCode=()=>"MR-"+nanoid(5).toUpperCase();
-const testMode=process.env.NODE_ENV==="test";
+const memoryMode=process.env.NODE_ENV==="test"||!process.env.DATABASE_URL;
 const testRooms=new Map<string,Room>();
 const localRooms=new Map<string,Room>();
 let pool:Pool|undefined;
@@ -17,7 +17,7 @@ const tokenFor=()=>randomBytes(32).toString("base64url");
 const newParticipant=(id:string,token:string):Participant=>({id,tokenHash:hash(token),lastSeen:Date.now()});
 
 export async function initDatabase(){
- if(testMode)return;
+ if(memoryMode)return;
  const connectionString=process.env.DATABASE_URL;
  if(!connectionString)throw new Error("DATABASE_URL مطلوب لتشغيل MUNYAR RADIO");
  pool=new Pool({connectionString,max:10,idleTimeoutMillis:30000,connectionTimeoutMillis:10000});
@@ -46,7 +46,7 @@ export async function initDatabase(){
 
 export async function createRoom(){
  const participantId=nanoid(16),token=tokenFor(),now=Date.now();
- if(testMode){let code=makeCode();while(testRooms.has(code))code=makeCode();const p=newParticipant(participantId,token);testRooms.set(code,{code,participants:new Map([[participantId,p]]),createdAt:now,expiresAt:now+TTL});return{code,participantId,token};}
+ if(memoryMode){let code=makeCode();while(testRooms.has(code))code=makeCode();const p=newParticipant(participantId,token);testRooms.set(code,{code,participants:new Map([[participantId,p]]),createdAt:now,expiresAt:now+TTL});return{code,participantId,token};}
  const db=getPool();
  for(let attempt=0;attempt<5;attempt++){
   const code=makeCode(),client=await db.connect();
@@ -64,7 +64,7 @@ export async function createRoom(){
 
 export async function joinRoom(input:string){
  const code=input.trim().toUpperCase(),participantId=nanoid(16),token=tokenFor(),now=Date.now();
- if(testMode){const room=testRooms.get(code);if(!room||room.expiresAt<now){testRooms.delete(code);throw new Error("الموجة غير موجودة أو انتهت صلاحيتها");}for(const [id,p] of room.participants)if(p.everConnected&&!p.ws&&now-p.lastSeen>=GRACE)room.participants.delete(id);if(room.participants.size>=2)throw new Error("هذه الموجة محجوزة بالفعل لشخصين");room.participants.set(participantId,newParticipant(participantId,token));return{code,participantId,token};}
+ if(memoryMode){const room=testRooms.get(code);if(!room||room.expiresAt<now){testRooms.delete(code);throw new Error("الموجة غير موجودة أو انتهت صلاحيتها");}for(const [id,p] of room.participants)if(p.everConnected&&!p.ws&&now-p.lastSeen>=GRACE)room.participants.delete(id);if(room.participants.size>=2)throw new Error("هذه الموجة محجوزة بالفعل لشخصين");room.participants.set(participantId,newParticipant(participantId,token));return{code,participantId,token};}
  const client=await getPool().connect();
  try{await client.query("BEGIN");
   const room=await client.query("SELECT code,created_at,expires_at FROM radio.rooms WHERE code=$1 AND expires_at>now() FOR UPDATE",[code]);
@@ -83,7 +83,7 @@ export async function joinRoom(input:string){
 
 export async function authenticate(code:string,token:string){
  const normalized=code.trim().toUpperCase();
- if(testMode){const room=testRooms.get(normalized);if(!room||room.expiresAt<Date.now())return null;const p=[...room.participants.values()].find(x=>x.tokenHash===hash(token));if(!p)return null;p.lastSeen=Date.now();return{room,participant:p};}
+ if(memoryMode){const room=testRooms.get(normalized);if(!room||room.expiresAt<Date.now())return null;const p=[...room.participants.values()].find(x=>x.tokenHash===hash(token));if(!p)return null;p.lastSeen=Date.now();return{room,participant:p};}
  const result=await getPool().query(`SELECT p.id,p.token_hash,r.created_at,r.expires_at
   FROM radio.participants p JOIN radio.rooms r ON r.code=p.room_code
   WHERE p.room_code=$1 AND p.token_hash=$2 AND r.expires_at>now()`,[normalized,hash(token)]);
@@ -101,19 +101,19 @@ export async function authenticate(code:string,token:string){
 
 export async function disconnect(code:string,id:string){
  const room=localRooms.get(code),p=room?.participants.get(id);if(p){p.ws=undefined;p.lastSeen=Date.now();}
- if(!testMode)await getPool().query("UPDATE radio.participants SET connected=false,last_seen=now() WHERE room_code=$1 AND id=$2",[code,id]);
+ if(!memoryMode)await getPool().query("UPDATE radio.participants SET connected=false,last_seen=now() WHERE room_code=$1 AND id=$2",[code,id]);
 }
 
 export async function releaseRoom(code:string,token:string){
  const normalized=code.trim().toUpperCase(),tokenHash=hash(token);
- if(testMode){const room=testRooms.get(normalized);if(!room)return false;const ok=[...room.participants.values()].some(p=>p.tokenHash===tokenHash);if(!ok)return false;for(const p of room.participants.values())p.ws?.close(1000,"room-closed");testRooms.delete(normalized);return true;}
+ if(memoryMode){const room=testRooms.get(normalized);if(!room)return false;const ok=[...room.participants.values()].some(p=>p.tokenHash===tokenHash);if(!ok)return false;for(const p of room.participants.values())p.ws?.close(1000,"room-closed");testRooms.delete(normalized);return true;}
  const client=await getPool().connect();
  try{await client.query("BEGIN");const auth=await client.query("SELECT id FROM radio.participants WHERE room_code=$1 AND token_hash=$2 FOR UPDATE",[normalized,tokenHash]);if(!auth.rowCount){await client.query("ROLLBACK");return false;}await client.query("DELETE FROM radio.rooms WHERE code=$1",[normalized]);await client.query("COMMIT");const room=localRooms.get(normalized);for(const p of room?.participants.values()||[])p.ws?.close(1000,"room-closed");localRooms.delete(normalized);return true;}
  catch(e){await client.query("ROLLBACK").catch(()=>{});throw e;}finally{client.release();}
 }
 
 export async function cleanup(){
- if(testMode){const now=Date.now();for(const [code,room] of testRooms){if(room.expiresAt<=now){testRooms.delete(code);continue;}for(const [id,p] of room.participants)if(!p.ws&&now-p.lastSeen>=GRACE)room.participants.delete(id);if(room.participants.size===0)testRooms.delete(code);}return;}
+ if(memoryMode){const now=Date.now();for(const [code,room] of testRooms){if(room.expiresAt<=now){testRooms.delete(code);continue;}for(const [id,p] of room.participants)if(!p.ws&&now-p.lastSeen>=GRACE)room.participants.delete(id);if(room.participants.size===0)testRooms.delete(code);}return;}
  const db=getPool();
  await db.query("DELETE FROM radio.rooms WHERE expires_at<=now()");
  await db.query("DELETE FROM radio.participants WHERE connected=false AND last_seen<now()-interval '45 seconds'");
