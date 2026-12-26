@@ -40,8 +40,7 @@ server.on("upgrade",(req,socket,head)=>{
  wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));
 });
 wss.on("connection",(ws:WebSocket)=>{
- let room:Awaited<ReturnType<typeof authenticate>> extends infer T ? Exclude<T,null>["room"]|undefined : never;
- let participant:NonNullable<typeof room>["participants"] extends Map<string,infer P>?P|undefined:never;
+ let room:any,participant:any;
  let authenticated=false,signalCount=0,signalWindow=Date.now();
  const authTimer=setTimeout(()=>{if(!authenticated)ws.close(1008,"authentication-required");},5000);
  ws.on("message",raw=>{
