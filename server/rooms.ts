@@ -25,6 +25,7 @@ export async function initDatabase(){
  await pool.query("CREATE SCHEMA IF NOT EXISTS radio");
  await pool.query(`CREATE TABLE IF NOT EXISTS radio.rooms(
   code text PRIMARY KEY,
+  owner_id text,
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL
  )`);
@@ -36,6 +37,7 @@ export async function initDatabase(){
   connected boolean NOT NULL DEFAULT false,
   ever_connected boolean NOT NULL DEFAULT false
  )`);
+ await pool.query("ALTER TABLE radio.rooms ADD COLUMN IF NOT EXISTS owner_id text");
  await pool.query("ALTER TABLE radio.participants ADD COLUMN IF NOT EXISTS ever_connected boolean NOT NULL DEFAULT false");
  await pool.query("CREATE INDEX IF NOT EXISTS radio_participants_room_idx ON radio.participants(room_code)");
  await pool.query("CREATE INDEX IF NOT EXISTS radio_rooms_expiry_idx ON radio.rooms(expires_at)");
@@ -50,7 +52,7 @@ export async function createRoom(){
  for(let attempt=0;attempt<5;attempt++){
   const code=makeCode(),client=await db.connect();
   try{await client.query("BEGIN");
-   await client.query("INSERT INTO radio.rooms(code,created_at,expires_at) VALUES($1,now(),now()+interval '1 hour')",[code]);
+   await client.query("INSERT INTO radio.rooms(code,owner_id,created_at,expires_at) VALUES($1,$2,now(),now()+interval '1 hour')",[code,participantId]);
    await client.query("INSERT INTO radio.participants(id,room_code,token_hash,last_seen,connected) VALUES($1,$2,$3,now(),false)",[participantId,code,hash(token)]);
    await client.query("COMMIT");
    const p=newParticipant(participantId,token);localRooms.set(code,{code,participants:new Map([[participantId,p]]),createdAt:now,expiresAt:now+TTL});
@@ -107,7 +109,7 @@ export async function releaseRoom(code:string,token:string){
  const normalized=code.trim().toUpperCase(),tokenHash=hash(token);
  if(memoryMode){const room=testRooms.get(normalized);if(!room)return false;const ok=[...room.participants.values()].some(p=>p.tokenHash===tokenHash);if(!ok)return false;for(const p of room.participants.values())p.ws?.close(1000,"room-closed");testRooms.delete(normalized);return true;}
  const client=await getPool().connect();
- try{await client.query("BEGIN");const auth=await client.query("SELECT id FROM radio.participants WHERE room_code=$1 AND token_hash=$2 FOR UPDATE",[normalized,tokenHash]);if(!auth.rowCount){await client.query("ROLLBACK");return false;}await client.query("DELETE FROM radio.rooms WHERE code=$1",[normalized]);await client.query("COMMIT");const room=localRooms.get(normalized);for(const p of room?.participants.values()||[])p.ws?.close(1000,"room-closed");localRooms.delete(normalized);return true;}
+ try{await client.query("BEGIN");const auth=await client.query("SELECT p.id FROM radio.participants p JOIN radio.rooms r ON r.code=p.room_code WHERE p.room_code=$1 AND p.token_hash=$2 AND (r.owner_id IS NULL OR r.owner_id=p.id) FOR UPDATE OF p",[normalized,tokenHash]);if(!auth.rowCount){await client.query("ROLLBACK");return false;}await client.query("DELETE FROM radio.rooms WHERE code=$1",[normalized]);await client.query("COMMIT");const room=localRooms.get(normalized);for(const p of room?.participants.values()||[])p.ws?.close(1000,"room-closed");localRooms.delete(normalized);return true;}
  catch(e){await client.query("ROLLBACK").catch(()=>{});throw e;}finally{client.release();}
 }
 
