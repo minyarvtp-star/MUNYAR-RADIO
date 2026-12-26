@@ -27,8 +27,9 @@ Mobile-first private two-person radio voice app. Arabic RTL interface with Push-
 - `PORT`: supplied by Render; defaults to 8787 locally.
 - `APP_ORIGIN`: exact allowed frontend origin(s), comma-separated.
 - `DATABASE_URL`: PostgreSQL connection string. Required for persistent production reservations.
-- `TURN_URLS`: optional comma-separated TURN URLs.
-- `TURN_USERNAME` and `TURN_CREDENTIAL`: optional server-side TURN credentials. Never put TURN credentials in frontend code.
+- `METERED_DOMAIN` and `METERED_TURN_API_KEY`: optional Metered Open Relay account domain and credential-scoped API key; the server fetches ICE credentials privately from Metered.
+- `TURN_URLS`: optional comma-separated direct TURN URLs as a fallback.
+- `TURN_USERNAME` and `TURN_CREDENTIAL`: optional direct TURN credentials. Never put TURN credentials or account secret keys in frontend code.
 
 For local development without `DATABASE_URL`, the app uses temporary in-memory rooms. Those rooms are not durable and are not suitable for public deployment.
 
