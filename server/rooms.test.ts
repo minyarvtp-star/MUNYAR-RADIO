@@ -1,3 +1,3 @@
 import {describe,it,expect} from "vitest";
-import {createRoom,joinRoom} from "./rooms";
-describe("two-person radio reservation",()=>{it("allows exactly two participants",()=>{const r=createRoom();expect(joinRoom(r.code).code).toBe(r.code);expect(()=>joinRoom(r.code)).toThrow(/محجوزة/);});it("rejects unknown code",()=>{expect(()=>joinRoom("MR-DOESNOTEXIST")).toThrow(/غير موجودة/);});});
+import {authenticate,createRoom,joinRoom,releaseRoom} from "./rooms";
+describe("two-person radio reservation",()=>{it("allows exactly two participants",()=>{const r=createRoom();expect(joinRoom(r.code).code).toBe(r.code);expect(()=>joinRoom(r.code)).toThrow(/محجوزة/);});it("allows only the participant token to end a room",()=>{const r=createRoom();expect(releaseRoom(r.code,"wrong-token")).toBe(false);expect(authenticate(r.code,r.token)).not.toBeNull();expect(releaseRoom(r.code,r.token)).toBe(true);expect(authenticate(r.code,r.token)).toBeNull();});it("rejects unknown code",()=>{expect(()=>joinRoom("MR-DOESNOTEXIST")).toThrow(/غير موجودة/);});});
