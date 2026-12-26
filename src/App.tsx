@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {Radio,RadioTower,Signal,Mic,Headphones,Copy,Power,LockKeyhole,Waves,Volume2,ShieldCheck,Share2,Users,Wifi} from "lucide-react";
+import {Radio,RadioTower,Signal,Mic,MicOff,Headphones,Copy,Power,LockKeyhole,Waves,Volume2,ShieldCheck,Share2,Users,Wifi} from "lucide-react";
 type Mode="ptt"|"open";
 async function api(path:string,body?:unknown){const r=await fetch("/api"+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر إتمام العملية");return d;}
 export default function App(){
