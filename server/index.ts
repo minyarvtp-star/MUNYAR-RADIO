@@ -52,7 +52,7 @@ wss.on("connection",(ws:WebSocket)=>{
     if(!auth){ws.close(1008,"unauthorized");return;}
     room=auth.room;participant=auth.participant;authenticated=true;clearTimeout(authTimer);
     if(participant.ws&&participant.ws!==ws&&participant.ws.readyState===WebSocket.OPEN)participant.ws.close(4001,"replaced");
-    participant.ws=ws;
+    participant.ws=ws;ws.send(JSON.stringify({type:"auth-ok"}));
     const peers=[...room.participants.values()].filter(x=>x.id!==participant!.id&&x.ws?.readyState===WebSocket.OPEN);
     if(peers.length){const offerer=peers[0].id<participant.id?peers[0].id:participant.id;ws.send(JSON.stringify({type:"peer-joined",offerer}));peers.forEach(x=>x.ws?.send(JSON.stringify({type:"peer-joined",offerer}))); }
    }).catch(error=>{console.error("websocket authentication failed",error);ws.close(1011,"auth-error");});
