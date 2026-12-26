@@ -11,6 +11,7 @@ const app=express();app.disable("x-powered-by");app.set("trust proxy",1);
 const allowed=(process.env.APP_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);
 app.use(cors({origin:(origin,cb)=>{if(!origin||allowed.includes(origin))return cb(null,true);return cb(new Error("Origin not allowed"));}}));
 app.use(express.json({limit:"12kb"}));
+app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
 app.use("/api/rooms",rateLimit({windowMs:60_000,max:20,standardHeaders:true,legacyHeaders:false}));
 app.get("/api/health",(_req,res)=>res.json({ok:true,service:"munyar-radio",storage:process.env.DATABASE_URL?"postgres":"ephemeral"}));
 app.get("/api/ice",async(_req,res)=>{const fallback:any[]=[{urls:"stun:stun.l.google.com:19302"}];const urls=(process.env.TURN_URLS||"").split(",").map(x=>x.trim()).filter(Boolean);if(urls.length&&process.env.TURN_USERNAME&&process.env.TURN_CREDENTIAL)fallback.push({urls,username:process.env.TURN_USERNAME,credential:process.env.TURN_CREDENTIAL});try{const domain=(process.env.METERED_DOMAIN||"").trim().replace("https://","").replace("http://","").split("/")[0];const key=process.env.METERED_TURN_API_KEY;if(domain.endsWith(".metered.live")&&key){const response=await fetch("https://"+domain+"/api/v1/turn/credentials?apiKey="+encodeURIComponent(key),{signal:AbortSignal.timeout(5000)});if(response.ok){const data=await response.json();if(Array.isArray(data)&&data.length){res.setHeader("Cache-Control","no-store");return res.json({iceServers:data});}}}}catch(e){console.error("TURN credentials unavailable; using STUN fallback",e);}res.setHeader("Cache-Control","no-store");return res.json({iceServers:fallback});});
@@ -27,7 +28,7 @@ app.get("*",(req,res,next)=>{
 });
 
 // Baseline browser security headers. WebRTC media itself is protected by DTLS-SRTP.
-app.use((_req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("Permissions-Policy","camera=(), microphone=(self), geolocation=()");res.setHeader("Cross-Origin-Opener-Policy","same-origin");res.setHeader("Cross-Origin-Resource-Policy","same-origin");next();});
+app.use((_req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("X-Frame-Options","DENY");res.setHeader("Strict-Transport-Security","max-age=31536000; includeSubDomains");res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' wss: stun: turn: turns:; media-src 'self' blob:; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("Permissions-Policy","camera=(), microphone=(self), geolocation=()");res.setHeader("Cross-Origin-Opener-Policy","same-origin");res.setHeader("Cross-Origin-Resource-Policy","same-origin");next();});
 const server=createServer(app),wss=new WebSocketServer({noServer:true,maxPayload:16384});
 const ipAttempts=new Map<string,{count:number;reset:number}>();
 server.on("upgrade",(req,socket,head)=>{
