@@ -14,11 +14,14 @@ Mobile-first private two-person radio voice app. Arabic RTL interface with Push-
 
 - PostgreSQL-backed room reservations with transaction locking; no more than two participants can reserve a wave, including simultaneous join attempts.
 - Random wave codes and SHA-256 hashes of participant access tokens.
-- Owner-authorized room shutdown.
+- Creator-only shutdown for newly created rooms; legacy rooms remain compatible during their one-hour expiry window.
 - Room expiration and disconnected-participant grace cleanup.
 - WebSocket signaling and WebRTC peer-to-peer audio.
 - Push-to-Talk and Open Mic controls.
-- API rate limiting and WebSocket origin validation.
+- API rate limiting, strict WebSocket Origin allowlisting, per-IP connection throttling, and a five-second first-message authentication handshake (room tokens are no longer placed in WebSocket URLs).
+- WebSocket signaling payload validation and per-connection signaling rate limits.
+- Browser security headers (CSP, HSTS, anti-framing, no-referrer) and no-store API responses.
+- Push-to-Talk is disabled until the actual WebRTC media connection is established; early ICE candidates are queued until the remote description is ready.
 - Runtime ICE configuration endpoint at `/api/ice`; TURN can be enabled without exposing credentials to the browser.
 - Automated tests run during deployment. When `DATABASE_URL` is present, the room lifecycle tests use PostgreSQL.
 
@@ -56,4 +59,4 @@ Client: http://localhost:5173 — API/WebSocket: http://localhost:8787
 
 ## Privacy
 
-Audio is not recorded or stored by this app. Audio travels peer-to-peer when the network allows it; TURN relay traffic may pass through the configured TURN provider. Room codes and hashed access tokens are stored in PostgreSQL under the isolated `radio` schema. Microphone access is requested by the browser when connecting.
+Audio is not recorded or stored by this app. WebRTC media uses DTLS-SRTP encryption. Audio travels peer-to-peer when the network allows it; TURN may relay encrypted media packets but does not receive the browser's plaintext audio. Signaling metadata (room codes, SDP, and ICE candidates) is handled by the app server. Room codes and hashed access tokens are stored in PostgreSQL under the isolated `radio` schema. Raw participant tokens are held by the active browser session and are never stored in PostgreSQL. Microphone access is requested by the browser when connecting. Room codes and hashed access tokens are stored in PostgreSQL under the isolated `radio` schema. Microphone access is requested by the browser when connecting.
