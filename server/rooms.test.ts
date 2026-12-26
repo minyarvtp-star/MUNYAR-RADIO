@@ -8,9 +8,9 @@ describe("two-person radio reservation",()=>{
   try{const results=await Promise.allSettled([joinRoom(r.code),joinRoom(r.code)]);expect(results.filter(x=>x.status==="fulfilled")).toHaveLength(1);expect(results.filter(x=>x.status==="rejected")).toHaveLength(1);}
   finally{await releaseRoom(r.code,r.token);}
  });
- it("allows only the participant token to end a room",async()=>{
-  const r=await createRoom();
-  try{expect(await releaseRoom(r.code,"wrong-token")).toBe(false);expect(await authenticate(r.code,r.token)).not.toBeNull();expect(await releaseRoom(r.code,r.token)).toBe(true);expect(await authenticate(r.code,r.token)).toBeNull();}
+ it("allows only the room creator to end a room",async()=>{
+  const r=await createRoom(),member=await joinRoom(r.code);
+  try{expect(await releaseRoom(r.code,"wrong-token")).toBe(false);expect(await authenticate(r.code,r.token)).not.toBeNull();expect(await releaseRoom(r.code,member.token)).toBe(false);expect(await releaseRoom(r.code,r.token)).toBe(true);expect(await authenticate(r.code,r.token)).toBeNull();}
   finally{await releaseRoom(r.code,r.token);}
  });
  it("rejects unknown code",async()=>{await expect(joinRoom("MR-DOESNOTEXIST")).rejects.toThrow(/غير موجودة/);});
