@@ -7,7 +7,7 @@ type Participant={id:string;tokenHash:string;ws?:WebSocket;lastSeen:number;everC
 type Room={code:string;participants:Map<string,Participant>;createdAt:number;expiresAt:number};
 const TTL=60*60*1000, GRACE=45*1000;
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
-const makeCode=()=>"MR-"+nanoid(5).toUpperCase();
+const makeCode=()=>"MR-"+nanoid(9).toUpperCase();
 const testMode=process.env.NODE_ENV==="test";
 const memoryMode=!process.env.DATABASE_URL||process.env.ROOMS_TEST_MEMORY==="1";
 const testRooms=new Map<string,Room>();
