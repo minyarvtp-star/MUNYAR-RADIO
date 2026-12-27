@@ -4,7 +4,7 @@ import type {Request,Response,NextFunction} from "express";
 import {databasePool} from "./rooms";
 const scrypt=promisify(scryptCallback);
 const COOKIE="munyar_admin_session";
-const SESSION_MS=12*60*60*1000;
+const SESSION_MS=12*60*60*1000; // Twelve-hour administrator sessions.
 const digest=(value:string)=>createHash("sha256").update(value).digest("hex");
 const readCookie=(req:Request)=>{const raw=req.headers.cookie||"";const item=raw.split(";").map(x=>x.trim()).find(x=>x.startsWith(COOKIE+"="));return item?decodeURIComponent(item.slice(COOKIE.length+1)):"";};
 const cookieOptions={httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict" as const,path:"/",maxAge:SESSION_MS};
