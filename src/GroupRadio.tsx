@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Room, RoomEvent, Track } from "livekit-client";
+import type { Room as LiveKitRoom } from "livekit-client";
 import { ArrowLeft, RadioTower, Users, LockKeyhole, Globe2, Mic, Share2, Copy, LogOut, Power, Hand, Signal, RefreshCw } from "lucide-react";
 import "./group-radio.css";
 
@@ -34,7 +34,7 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("جاهز للغرف الجماعية");
   const [activeSpeakers, setActiveSpeakers] = useState<string[]>([]);
-  const liveRoom = useRef<Room | null>(null);
+  const liveRoom = useRef<LiveKitRoom | null>(null);
   const audioHost = useRef<HTMLDivElement>(null);
   const held = useRef(false);
   const queuedRef = useRef(false);
@@ -90,6 +90,7 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
   useEffect(() => { void loadPublicRooms(); const timer = window.setInterval(() => { void loadPublicRooms(); }, 12000); return () => window.clearInterval(timer); }, []);
 
   async function connectLiveKit(url: string, accessToken: string) {
+    const { Room, RoomEvent, Track } = await import("livekit-client");
     const instance = new Room({ adaptiveStream: true, dynacast: false });
     instance.on(RoomEvent.TrackSubscribed, track => {
       if (track.kind !== Track.Kind.Audio) return;
