@@ -8,7 +8,9 @@ import {z} from "zod";
 import {rateLimit} from "express-rate-limit";
 import {authenticate,createRoom,disconnect,initDatabase,joinRoom,releaseRoom,resumeRoom} from "./rooms";
 const app=express();app.disable("x-powered-by");app.set("trust proxy",1);
-const configuredOrigins=(process.env.APP_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);\n// Capacitor Android WebView origins used by the installed native client.\nconst allowed=[...new Set([...configuredOrigins,"https://localhost","http://localhost","capacitor://localhost"])];
+const configuredOrigins=(process.env.APP_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);
+// Capacitor Android WebView origins used by the installed native client.
+const allowed=[...new Set([...configuredOrigins,"https://localhost","http://localhost","capacitor://localhost"])];
 app.use(cors({origin:(origin,cb)=>{if(!origin||allowed.includes(origin))return cb(null,true);return cb(new Error("Origin not allowed"));}}));
 app.use(express.json({limit:"12kb"}));
 app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
@@ -23,7 +25,8 @@ app.post("/api/rooms/join",async(req,res)=>{const v=z.object({code:z.string().mi
 // This file runs from dist-server/, so ../dist is the generated browser app.
 const webRoot=resolve(dirname(fileURLToPath(import.meta.url)),"../dist");
 app.use(express.static(webRoot,{index:false,fallthrough:true}));
-app.use("/api",(req,res)=>res.status(404).json({error:"مسار API غير موجود",path:req.path}));\napp.get("*",(req,res,next)=>{
+app.use("/api",(req,res)=>res.status(404).json({error:"مسار API غير موجود",path:req.path}));
+app.get("*",(req,res,next)=>{
   if(req.path.startsWith("/api/")||req.path==="/signal")return next();
   res.sendFile(resolve(webRoot,"index.html"),err=>{if(err)next(err);});
 });
@@ -34,9 +37,13 @@ const server=createServer(app),wss=new WebSocketServer({noServer:true,maxPayload
 const ipAttempts=new Map<string,{count:number;reset:number}>();
 server.on("upgrade",(req,socket,head)=>{
  const u=new URL(req.url||"/","http://localhost"),origin=req.headers.origin||"",ip=(req.headers["x-forwarded-for"]?.toString().split(",")[0]||req.socket.remoteAddress||"unknown").trim(),now=Date.now();
- if(u.pathname!=="/signal"||!origin||!allowed.includes(origin)){socket.write("HTTP/1.1 403 Forbidden\\r\\n\\r\\n");socket.destroy();return;}
+ if(u.pathname!=="/signal"||!origin||!allowed.includes(origin)){socket.write("HTTP/1.1 403 Forbidden\\r\
+\\r\
+");socket.destroy();return;}
  const attempt=ipAttempts.get(ip);
- if(attempt&&attempt.reset>now&&attempt.count>=30){socket.write("HTTP/1.1 429 Too Many Requests\\r\\n\\r\\n");socket.destroy();return;}
+ if(attempt&&attempt.reset>now&&attempt.count>=30){socket.write("HTTP/1.1 429 Too Many Requests\\r\
+\\r\
+");socket.destroy();return;}
  if(!attempt||attempt.reset<=now)ipAttempts.set(ip,{count:1,reset:now+60_000});else attempt.count++;
  if(ipAttempts.size>5000)for(const [key,value] of ipAttempts)if(value.reset<=now)ipAttempts.delete(key);
  wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));
