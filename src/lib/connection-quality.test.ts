@@ -3,7 +3,7 @@ import {summarizeConnectionStats} from "./connection-quality";
 
 function report(rows: Record<string, unknown>[]) {
   const map = new Map(rows.map((row, index) => [String(index), row]));
-  return {forEach: (callback: (value: RTCStats) => void) => map.forEach(value => callback(value as RTCStats))} as unknown as RTCStatsReport;
+  return {forEach: (callback: (value: RTCStats) => void) => map.forEach(value => callback(value as unknown as RTCStats))} as unknown as RTCStatsReport;
 }
 
 describe("local WebRTC connection quality", () => {
