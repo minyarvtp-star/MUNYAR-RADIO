@@ -25,13 +25,17 @@ export async function initAdminAuth(){
  await db.query("CREATE INDEX IF NOT EXISTS radio_admin_sessions_expiry_idx ON radio.admin_sessions(expires_at)");
 }
 export async function setupStatus(_req:Request,res:Response){
- try{const q=await databasePool().query("SELECT EXISTS(SELECT 1 FROM radio.admin_account WHERE singleton=1) AS configured");res.setHeader("Cache-Control","no-store").json({configured:q.rows[0].configured});}
+ try{const q=await databasePool().query("SELECT EXISTS(SELECT 1 FROM radio.admin_account WHERE singleton=1) AS configured");res.setHeader("Cache-Control","no-store").json({configured:q.rows[0].configured,setupAvailable:!!process.env.ADMIN_SETUP_KEY&&process.env.ADMIN_SETUP_KEY.length>=32});}
  catch{res.status(503).json({error:"تعذر التحقق من إعداد حساب الإدارة"});}
 }
 export async function setupAdmin(req:Request,res:Response){
  const username=typeof req.body?.username==="string"?req.body.username.trim():"";
  const email=typeof req.body?.email==="string"?req.body.email.trim().toLowerCase():"";
  const password=typeof req.body?.password==="string"?req.body.password:"";
+ const setupKey=typeof req.body?.setupKey==="string"?req.body.setupKey:"";
+ const expectedSetupKey=process.env.ADMIN_SETUP_KEY||"";
+ const providedSetupKey=Buffer.from(setupKey),expectedSetup=Buffer.from(expectedSetupKey);
+ if(expectedSetup.length<32||providedSetupKey.length!==expectedSetup.length||!timingSafeEqual(providedSetupKey,expectedSetup))return res.status(403).json({error:"رمز التهيئة الأولية غير صحيح أو غير مفعّل. لا يمكن إنشاء حساب المدير دون تفويض."});
  if(!/^[\p{L}\p{N}_.-]{3,32}$/u.test(username)||!/^\S+@\S+\.\S+$/.test(email)||password.length<12||password.length>128)return res.status(400).json({error:"تحقق من الاسم والبريد، واجعل كلمة المرور 12 حرفاً على الأقل."});
  try{
   const db=databasePool(),salt=randomBytes(16).toString("hex");

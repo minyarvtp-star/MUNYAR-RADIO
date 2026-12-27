@@ -11,6 +11,8 @@ export default function AdminApp(){
  const [email,setEmail]=useState("");
  const [password,setPassword]=useState("");
  const [configured,setConfigured]=useState<boolean|null>(null);
+ const [setupAvailable,setSetupAvailable]=useState(false);
+ const [setupKey,setSetupKey]=useState("");
  const [data,setData]=useState<Overview|null>(null);
  const [error,setError]=useState("");
  const [busy,setBusy]=useState(false);
@@ -33,7 +35,7 @@ export default function AdminApp(){
  },[]);
 
  useEffect(()=>{
-  void fetch("/api/admin/setup-status",{cache:"no-store"}).then(r=>r.json()).then(async v=>{setConfigured(!!v.configured);if(v.configured){const session=await fetch("/api/admin/session",{credentials:"same-origin",cache:"no-store"});if(session.ok)await load();}}).catch(()=>setError("تعذر الاتصال بالخادم."));
+  void fetch("/api/admin/setup-status",{cache:"no-store"}).then(r=>r.json()).then(async v=>{setConfigured(!!v.configured);setSetupAvailable(!!v.setupAvailable);if(v.configured){const session=await fetch("/api/admin/session",{credentials:"same-origin",cache:"no-store"});if(session.ok)await load();}}).catch(()=>setError("تعذر الاتصال بالخادم."));
  },[]);
 
  useEffect(()=>{
@@ -43,7 +45,7 @@ export default function AdminApp(){
  },[data,autoRefresh,load]);
 
  const logout=async()=>{await fetch("/api/admin/logout",{method:"POST",credentials:"same-origin"});setData(null);setIdentity("");setPassword("");setError("");setLastUpdated(null);};
- const signIn=async(event:React.FormEvent)=>{event.preventDefault();setBusy(true);setError("");try{const response=await fetch(configured?"/api/admin/login":"/api/admin/setup",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(configured?{identity,password}:{username,email,password})});const result=await response.json();if(!response.ok)throw new Error(result.error||"تعذر التحقق من الحساب");setConfigured(true);setPassword("");await load();}catch(e){setError(e instanceof Error?e.message:"تعذر الاتصال بالخادم");}finally{setBusy(false);}};
+ const signIn=async(event:React.FormEvent)=>{event.preventDefault();setBusy(true);setError("");try{const response=await fetch(configured?"/api/admin/login":"/api/admin/setup",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(configured?{identity,password}:{username,email,password,setupKey})});const result=await response.json();if(!response.ok)throw new Error(result.error||"تعذر التحقق من الحساب");setConfigured(true);setPassword("");setSetupKey("");await load();}catch(e){setError(e instanceof Error?e.message:"تعذر الاتصال بالخادم");}finally{setBusy(false);}};
 
  return <main className="admin-shell">
   <header className="admin-topbar">
@@ -55,14 +57,14 @@ export default function AdminApp(){
    <div className="login-orbit"><div className="login-icon"><ShieldCheck size={30}/></div></div>
    <span className="eyebrow">SECURE ADMIN ACCESS</span>
    <h1>بوابة <em>المسؤولين</em></h1>
-   <p>{configured===false?"أنشئ حساب المدير الأول. يُسمح بإنشاء هذا الحساب مرة واحدة فقط.":"سجّل الدخول إلى لوحة الإدارة بحسابك المحمي."}</p>
+   <p>{configured===false?(setupAvailable?"أدخل رمز التهيئة الخاص بالمالك ثم أنشئ حساب المدير الأول. التسجيل متاح مرة واحدة فقط.":"تهيئة حساب المدير غير متاحة حالياً؛ يلزم تفعيل رمز التهيئة الآمن من إعدادات الخادم."):"سجّل الدخول إلى لوحة الإدارة بحسابك المحمي."}</p>
    <form className="login-card" onSubmit={signIn}>
-    {configured===false&&<><label htmlFor="admin-username">اسم المدير</label><input id="admin-username" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="اسم المستخدم" minLength={3} maxLength={32} required/><label htmlFor="admin-email">البريد الإلكتروني</label><input id="admin-email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" required/></>}
+    {configured===false&&setupAvailable&&<><label htmlFor="admin-setup-key">رمز التهيئة الأولية</label><input id="admin-setup-key" type="password" autoComplete="off" value={setupKey} onChange={e=>setSetupKey(e.target.value)} placeholder="أدخل رمز التهيئة الخاص بك" required/><label htmlFor="admin-username">اسم المدير</label><input id="admin-username" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="اسم المستخدم" minLength={3} maxLength={32} required/><label htmlFor="admin-email">البريد الإلكتروني</label><input id="admin-email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" required/></>}
     {configured===true&&<><label htmlFor="admin-identity">اسم المستخدم أو البريد الإلكتروني</label><input id="admin-identity" autoComplete="username" value={identity} onChange={e=>setIdentity(e.target.value)} placeholder="اسم المستخدم أو البريد" required/></>}
     <label htmlFor="admin-password">كلمة المرور {configured===false?"(12 حرفاً على الأقل)":""}</label>
     <input id="admin-password" type={showPassword?"text":"password"} autoComplete={configured===false?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="أدخل كلمة المرور" minLength={configured===false?12:1} maxLength={128} required/>
     <label className="show-key"><input type="checkbox" checked={showPassword} onChange={e=>setShowPassword(e.target.checked)}/> إظهار كلمة المرور أثناء الكتابة</label>
-    <button className="primary-button" type="submit" disabled={busy||(configured===false?(!username||!email||password.length<12):(!identity||!password))}><ShieldCheck size={17}/>{busy?"جارٍ التحقق…":configured===false?"إنشاء حساب المدير الأول":"تسجيل الدخول إلى لوحة الإدارة"}</button>
+    <button className="primary-button" type="submit" disabled={busy||(configured===false?(!setupAvailable||!setupKey||!username||!email||password.length<12):(!identity||!password))}><ShieldCheck size={17}/>{busy?"جارٍ التحقق…":configured===false?"إنشاء حساب المدير الأول":"تسجيل الدخول إلى لوحة الإدارة"}</button>
     {error&&<div className="error-box" role="alert"><AlertCircle size={17}/>{error}</div>}
    </form>
    <div className="login-foot"><ShieldCheck size={14}/> اتصال مشفر • لا يتم حفظ مفتاحك في المتصفح</div>
