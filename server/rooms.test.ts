@@ -1,5 +1,5 @@
 import {afterAll,beforeAll,describe,it,expect} from "vitest";
-import {authenticate,closeDatabase,createRoom,initDatabase,joinRoom,releaseRoom} from "./rooms";
+import {authenticate,closeDatabase,createRoom,initDatabase,joinRoom,releaseRoom,resumeRoom} from "./rooms";
 beforeAll(async()=>{await initDatabase();});
 afterAll(async()=>{await closeDatabase();});
 describe("two-person radio reservation",()=>{
@@ -13,5 +13,5 @@ describe("two-person radio reservation",()=>{
   try{expect(await releaseRoom(r.code,"wrong-token")).toBe(false);expect(await authenticate(r.code,r.token)).not.toBeNull();expect(await releaseRoom(r.code,member.token)).toBe(false);expect(await releaseRoom(r.code,r.token)).toBe(true);expect(await authenticate(r.code,r.token)).toBeNull();}
   finally{await releaseRoom(r.code,r.token);}
  });
- it("rejects unknown code",async()=>{await expect(joinRoom("MR-DOESNOTEXIST")).rejects.toThrow(/غير موجودة/);});
+ it("restores the same participant session without reserving a new slot",async()=>{const r=await createRoom();try{const restored=await resumeRoom(r.code,r.token);expect(restored).not.toBeNull();expect(restored?.participantId).toBe(r.participantId);expect(restored?.token).toBe(r.token);const member=await joinRoom(r.code);await expect(joinRoom(r.code)).rejects.toThrow(/محجوزة/);expect(await resumeRoom(r.code,member.token)).not.toBeNull();}finally{await releaseRoom(r.code,r.token);}});\n it("rejects unknown code",async()=>{await expect(joinRoom("MR-DOESNOTEXIST")).rejects.toThrow(/غير موجودة/);});
 });
