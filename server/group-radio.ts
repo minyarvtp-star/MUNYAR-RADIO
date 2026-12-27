@@ -104,6 +104,7 @@ export async function initGroupRadio() {
 export async function cleanupGroupRadio() {
   if (!hasPersistentDatabase()) return;
   const db = databasePool();
+  await db.query("UPDATE radio.group_members SET status='left' WHERE status='active' AND last_seen<now()-interval '45 seconds'");
   const expiredTalks = await db.query("SELECT r.* FROM radio.group_rooms r WHERE r.current_speaker_session_id IS NOT NULL AND r.talk_expires_at<=now()");
   for (const room of expiredTalks.rows as Room[]) await grantNext(room, room.current_speaker_session_id || null).catch(error => console.error("talk timeout failed", error));
   if (lkReady()) {
@@ -315,6 +316,7 @@ export function registerGroupRadioRoutes(app: Express) {
     const person = await guest(req);
     if (!person) return res.status(401).json({ error: "جلسة الضيف غير صالحة أو انتهت." });
     try {
+      await databasePool().query("UPDATE radio.group_members SET last_seen=now() WHERE session_id=$1 AND status='active' AND room_id=(SELECT id FROM radio.group_rooms WHERE code=$2)", [person.id,req.params.code.toUpperCase()]);
       const result = await databasePool().query("SELECT r.code,r.name,r.visibility,r.max_participants,r.current_speaker_session_id,r.talk_lease_id,r.talk_expires_at,r.expires_at,m.role,(SELECT count(*)::int FROM radio.group_members x WHERE x.room_id=r.id AND x.status='active') AS participants,(SELECT json_agg(json_build_object('id',s.id,'displayName',s.display_name,'role',gm.role) ORDER BY gm.joined_at) FROM radio.group_members gm JOIN radio.guest_sessions s ON s.id=gm.session_id WHERE gm.room_id=r.id AND gm.status='active') AS members FROM radio.group_rooms r JOIN radio.group_members m ON m.room_id=r.id WHERE r.code=$1 AND m.session_id=$2 AND m.status='active' AND r.status='active'", [req.params.code.toUpperCase(),person.id]);
       if (!result.rowCount) return res.status(404).json({ error: "الغرفة أو العضوية غير موجودة." });
       return res.json({ room:result.rows[0] });
@@ -327,18 +329,31 @@ export function registerGroupRadioRoutes(app: Express) {
   app.post("/api/group-rooms/:code/leave", async (req, res) => {
     const person = await guest(req);
     if (!person) return res.status(401).json({ error: "جلسة الضيف غير صالحة أو انتهت." });
+    const client = await databasePool().connect();
+    let room: any = null;
+    let wasSpeaker = false;
     try {
-      const found = await databasePool().query("SELECT r.id,r.livekit_room_name,r.owner_session_id FROM radio.group_rooms r JOIN radio.group_members m ON m.room_id=r.id WHERE r.code=$1 AND m.session_id=$2 AND m.status='active'", [req.params.code.toUpperCase(),person.id]);
-      if (!found.rowCount) return res.status(404).json({ error: "أنت لست عضواً في هذه الغرفة." });
-      const room = found.rows[0];
-      if (room.owner_session_id === person.id) return res.status(409).json({ error: "مالك الغرفة يجب أن ينهي الغرفة قبل المغادرة." });
-      await databasePool().query("UPDATE radio.group_members SET status='kicked',last_seen=now() WHERE room_id=$1 AND session_id=$2", [room.id,person.id]);
-      await livekit().removeParticipant(room.livekit_room_name,person.id).catch(() => {});
+      await client.query("BEGIN");
+      const found = await client.query("SELECT r.* FROM radio.group_rooms r JOIN radio.group_members m ON m.room_id=r.id WHERE r.code=$1 AND m.session_id=$2 AND m.status='active' FOR UPDATE OF r", [req.params.code.toUpperCase(),person.id]);
+      if (!found.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "أنت لست عضواً في هذه الغرفة." }); }
+      room = found.rows[0];
+      if (room.owner_session_id === person.id) { await client.query("ROLLBACK"); return res.status(409).json({ error: "مالك الغرفة يجب أن ينهي الغرفة قبل المغادرة." }); }
+      wasSpeaker = room.current_speaker_session_id === person.id;
+      await client.query("UPDATE radio.group_members SET status='left',last_seen=now() WHERE room_id=$1 AND session_id=$2", [room.id,person.id]);
+      await client.query("UPDATE radio.talk_requests SET status='cancelled',finished_at=now() WHERE room_id=$1 AND session_id=$2 AND status='pending'", [room.id,person.id]);
+      if (wasSpeaker) {
+        await client.query("UPDATE radio.talk_requests SET status='released',finished_at=now() WHERE room_id=$1 AND lease_id=$2", [room.id,room.talk_lease_id]);
+        await client.query("UPDATE radio.group_rooms SET current_speaker_session_id=NULL,talk_lease_id=NULL,talk_started_at=NULL,talk_expires_at=NULL WHERE id=$1", [room.id]);
+      }
+      await client.query("COMMIT");
+      if (wasSpeaker) await grantNext(room,person.id);
+      else await livekit().removeParticipant(room.livekit_room_name,person.id).catch(() => {});
       return res.json({ left:true });
     } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
       console.error("group room leave failed", error);
       return res.status(503).json({ error: "تعذر مغادرة الغرفة." });
-    }
+    } finally { client.release(); }
   });
 
   app.post("/api/group-rooms/:code/close", async (req, res) => {
