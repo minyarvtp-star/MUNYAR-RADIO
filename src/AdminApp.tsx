@@ -35,7 +35,7 @@ export default function AdminApp(){
  },[]);
 
  useEffect(()=>{
-  void fetch("/api/admin/setup-status",{cache:"no-store"}).then(r=>r.json()).then(async v=>{setConfigured(!!v.configured);if(v.configured){const session=await fetch("/api/admin/session",{credentials:"same-origin",cache:"no-store"});if(session.ok)await load();}}).catch(()=>setError("تعذر الاتصال بالخادم."));
+  void fetch("/api/admin/setup-status",{cache:"no-store"}).then(r=>r.json()).then(async v=>{setConfigured(!!v.configured);setSetupAvailable(!!v.setupAvailable);if(v.configured){const session=await fetch("/api/admin/session",{credentials:"same-origin",cache:"no-store"});if(session.ok)await load();}}).catch(()=>setError("تعذر الاتصال بالخادم."));
  },[]);
 
  useEffect(()=>{
