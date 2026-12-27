@@ -132,7 +132,7 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
       setRoomName("");
       setStatus("أنت مالك الغرفة — الراديو جاهز");
       await loadState(next, guest);
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إنشاء الغرفة."); setActiveRoom(null); }
+    } catch (e) { await liveRoom.current?.disconnect(); liveRoom.current=null; setError(e instanceof Error ? e.message : "تعذر إنشاء الغرفة."); setActiveRoom(null); }
     finally { setBusy(false); }
   }
 
@@ -155,7 +155,7 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
       setStatus("انضممت إلى الغرفة");
       await loadState(next, guest);
       const url = new URL(location.href); url.searchParams.delete("group"); url.searchParams.delete("invite"); history.replaceState({}, "", url);
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر الانضمام."); }
+    } catch (e) { await liveRoom.current?.disconnect(); liveRoom.current=null; setActiveRoom(null); setError(e instanceof Error ? e.message : "تعذر الانضمام."); }
     finally { setBusy(false); }
   }
 
