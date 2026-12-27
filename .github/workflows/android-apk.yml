@@ -32,6 +32,9 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Install native radio service and Android permissions
+        run: node scripts/prepare-android.mjs
+
       - name: Sync Capacitor
         run: npx cap sync android
 
