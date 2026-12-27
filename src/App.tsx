@@ -26,7 +26,7 @@ export default function App(){
   ws.current=socket;
   socket.onmessage=async ev=>{
    let m:any;try{m=JSON.parse(ev.data);}catch{return;}
-   if(m.type==="auth-ok"){reconnectAttempts.current=0;setStatus("الراديو جاهز — بانتظار الطرف الآخر");}
+   if(m.type==="auth-ok"){reconnectAttempts.current=0;const live=pc.current?.connectionState==="connected";rtcReady.current=live;setRtcConnected(live);setStatus(live?"اتصال الإشارة عاد — الراديو جاهز":"الراديو جاهز — بانتظار الطرف الآخر");}
    if(m.type==="peer-joined"){setPeer(true);setStatus("تم رصد جهاز آخر");if(active.participantId===m.offerer)await makeOffer(pc.current?.remoteDescription!==null||pc.current?.iceConnectionState==="failed"||pc.current?.iceConnectionState==="disconnected");}
    if(m.type==="peer-left"){setPeer(false);setPeerTalking(false);pttHeld.current=false;rtcReady.current=false;setRtcConnected(false);stream.current?.getAudioTracks().forEach(t=>t.enabled=false);setTransmitting(false);setStatus("انقطع الطرف الآخر — القناة محفوظة مؤقتاً");}
    if(m.type==="ptt-busy"){setPeerTalking(true);setStatus("الطرف الآخر يتحدث الآن");}
@@ -49,7 +49,7 @@ export default function App(){
   socket.onopen=()=>{socket.send(JSON.stringify({type:"auth",code:active.code,token:active.token}));setStatus("جارٍ تأمين الاتصال…");};
   socket.onclose=()=>{
    if(ws.current!==socket||intentionalStop.current)return;
-   ws.current=null;setStatus("انقطع اتصال الإشارة — جارٍ إعادة الاتصال");
+   ws.current=null;pttHeld.current=false;stream.current?.getAudioTracks().forEach(track=>track.enabled=false);setTransmitting(false);rtcReady.current=false;setRtcConnected(false);setNetworkStats(null);setStatus("انقطع اتصال الإشارة — جارٍ إعادة الاتصال");
    if(reconnectAttempts.current>=5){setStatus("تعذر استعادة الإشارة تلقائياً — أعد المحاولة يدوياً");return;}
    const delay=Math.min(1000*Math.pow(2,reconnectAttempts.current),15000);
    reconnectAttempts.current++;
