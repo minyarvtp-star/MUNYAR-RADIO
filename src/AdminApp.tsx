@@ -50,10 +50,12 @@ export default function AdminApp(){
    <h1>بوابة <em>المسؤولين</em></h1>
    <p>هذه لوحة مستقلة عن واجهة المستخدم العامة. سجّل الدخول بمفتاح الإدارة المخصص للخادم.</p>
    <form className="login-card" onSubmit={signIn}>
-    <label htmlFor="admin-secret">مفتاح الإدارة</label>
-    <input id="admin-secret" type={showKey?"text":"password"} autoComplete="current-password" value={key} onChange={e=>setKey(e.target.value)} placeholder="أدخل المفتاح السري" minLength={24} required/>
-    <label className="show-key"><input type="checkbox" checked={showKey} onChange={e=>setShowKey(e.target.checked)}/> إظهار المفتاح أثناء الكتابة</label>
-    <button className="primary-button" type="submit" disabled={busy||key.length<24}><ShieldCheck size={17}/>{busy?"جارٍ التحقق من الهوية…":"دخول إلى لوحة الإدارة"}</button>
+    {configured===false&&<><label htmlFor="admin-username">اسم المدير</label><input id="admin-username" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="اسم المستخدم" minLength={3} maxLength={32} required/><label htmlFor="admin-email">البريد الإلكتروني</label><input id="admin-email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" required/></>}
+    {configured===true&&<><label htmlFor="admin-identity">اسم المستخدم أو البريد الإلكتروني</label><input id="admin-identity" autoComplete="username" value={identity} onChange={e=>setIdentity(e.target.value)} placeholder="اسم المستخدم أو البريد" required/></>}
+    <label htmlFor="admin-password">كلمة المرور {configured===false?"(12 حرفاً على الأقل)":""}</label>
+    <input id="admin-password" type={showPassword?"text":"password"} autoComplete={configured===false?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="أدخل كلمة المرور" minLength={configured===false?12:1} maxLength={128} required/>
+    <label className="show-key"><input type="checkbox" checked={showPassword} onChange={e=>setShowPassword(e.target.checked)}/> إظهار كلمة المرور أثناء الكتابة</label>
+    <button className="primary-button" type="submit" disabled={busy||(configured===false?(!username||!email||password.length<12):(!identity||!password))}><ShieldCheck size={17}/>{busy?"جارٍ التحقق…":configured===false?"إنشاء حساب المدير الأول":"تسجيل الدخول إلى لوحة الإدارة"}</button>
     {error&&<div className="error-box" role="alert"><AlertCircle size={17}/>{error}</div>}
    </form>
    <div className="login-foot"><ShieldCheck size={14}/> اتصال مشفر • لا يتم حفظ مفتاحك في المتصفح</div>
