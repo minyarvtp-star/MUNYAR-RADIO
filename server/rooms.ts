@@ -132,3 +132,12 @@ export async function cleanup(){
 }
 
 export async function closeDatabase(){if(pool){await pool.end();pool=undefined;}}
+
+
+/** Privacy-minimized operational snapshot for authenticated administrators. */
+export async function getAdminSnapshot(){
+ if(memoryMode){const rooms=[...testRooms.values()].filter(r=>r.expiresAt>Date.now()).map(r=>({code:r.code,participants:r.participants.size,connected:[...r.participants.values()].filter(p=>!!p.ws&&p.ws.readyState===1).length,expiresAt:r.expiresAt}));return{activeRooms:rooms.length,participants:rooms.reduce((n,r)=>n+r.participants,0),connectedParticipants:rooms.reduce((n,r)=>n+r.connected,0),rooms};}
+ const result=await getPool().query(`SELECT r.code,r.expires_at,COUNT(p.id)::int AS participants,COUNT(p.id) FILTER (WHERE p.connected=true)::int AS connected FROM radio.rooms r LEFT JOIN radio.participants p ON p.room_code=r.code WHERE r.expires_at>now() GROUP BY r.code,r.expires_at ORDER BY r.expires_at ASC LIMIT 100`);
+ const rooms=result.rows.map(r=>({code:r.code,participants:r.participants,connected:r.connected,expiresAt:new Date(r.expires_at).getTime()}));
+ return{activeRooms:rooms.length,participants:rooms.reduce((n,r)=>n+r.participants,0),connectedParticipants:rooms.reduce((n,r)=>n+r.connected,0),rooms};
+}
