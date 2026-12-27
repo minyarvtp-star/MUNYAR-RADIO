@@ -36,11 +36,21 @@ Mobile-first private two-person radio voice app. Arabic RTL interface with Push-
 
 For local development without `DATABASE_URL`, the app uses temporary in-memory rooms. Those rooms are not durable and are not suitable for public deployment.
 
+## Android application foundation
+
+- Capacitor Android wrapper configured with application ID `com.munyar.radio`.
+- GitHub Actions workflow builds a test/debug APK artifact on the Android foundation branch.
+- Native Android foreground service scaffold declares microphone and media playback service types and displays an ongoing radio notification while the in-app session is active.
+- The web client stores the active room recovery token locally and calls the authenticated resume endpoint when reopened.
+- Room reservations now remain available for up to seven days; a disconnected participant keeps their reserved slot, and only the creator can explicitly end the room.
+- The foreground service is a first implementation layer. Device/OEM testing is still required to verify continuous WebRTC audio under screen-off, background and process-recreation scenarios. Android force-stop, revoked microphone permission, battery restrictions and network loss can still terminate a live media session.
+- A signed release APK/AAB, runtime permission UX, notification actions, audio focus/Bluetooth route handling, and full native WebRTC recovery still require implementation and physical-device validation.
+
 ## Important launch limitations
 
 - The current Render web service and PostgreSQL instance are on free plans. Free web services can sleep, and free Render Postgres expires 30 days after creation. This database currently shows an expiry date of **2027-01-25**. Upgrade or migrate before that date to avoid service interruption or data loss.
 - No TURN provider credentials are configured yet. STUN-only WebRTC works on many networks, but some mobile carriers, restrictive NATs, and firewalls require TURN relaying. Test with two physical phones on different networks before announcing broad availability.
-- Android APK/AAB packaging has not been completed. It requires a separate Capacitor/Android build and device testing.
+- The Android debug APK workflow is being introduced on the feature branch. A signed production APK/AAB and device-tested background audio are not yet release-ready.
 
 ## Stack
 
