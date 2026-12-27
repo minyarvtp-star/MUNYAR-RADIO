@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
-import { AccessToken, RoomServiceClient } from "livekit-server-sdk";
+import { AccessToken, RoomServiceClient, TrackSource } from "livekit-server-sdk";
 import { databasePool, hasPersistentDatabase } from "./rooms";
 
 const TALK_SECONDS = 60;
@@ -9,12 +9,13 @@ const EMPTY_GRACE_SECONDS = 90;
 const MAX_PARTICIPANTS = 50;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const token = (bytes = 32) => randomBytes(bytes).toString("base64url");
-const lkUrl = () => (process.env.LIVEKIT_URL || "").trim().replace(/\/+$/, "");
-const lkReady = () => Boolean(lkUrl() && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET);
+const lkHost = () => (process.env.LIVEKIT_URL || "").trim().replace(/^wss:/i,"https:").replace(/^ws:/i,"http:").replace(/\/+$/, "");
+const lkClientUrl = () => lkHost().replace(/^https:/i,"wss:").replace(/^http:/i,"ws:");
+const lkReady = () => Boolean(lkHost() && process.env.LIVEKIT_API_KEY && process.env.LIVEKIT_API_SECRET);
 let lk: RoomServiceClient | undefined;
 function livekit() {
   if (!lkReady()) throw new Error("LiveKit is not configured");
-  return lk ||= new RoomServiceClient(lkUrl(), process.env.LIVEKIT_API_KEY!, process.env.LIVEKIT_API_SECRET!);
+  return lk ||= new RoomServiceClient(lkHost(), process.env.LIVEKIT_API_KEY!, process.env.LIVEKIT_API_SECRET!);
 }
 type Guest = { id: string; displayName: string };
 type Room = { id: string; code: string; name: string; description: string; visibility: string; owner_session_id: string; max_participants: number; livekit_room_name: string; current_speaker_session_id?: string | null; talk_expires_at?: string | Date | null; talk_lease_id?: string | null; expires_at?: string | Date; status?: string };
@@ -33,12 +34,12 @@ function requireLiveKit(res: Response) {
 }
 async function participantToken(roomName: string, person: Guest) {
   const access = new AccessToken(process.env.LIVEKIT_API_KEY!, process.env.LIVEKIT_API_SECRET!, { identity: person.id, name: person.displayName, ttl: "10m" });
-  access.addGrant({ roomJoin: true, room: roomName, canPublish: false, canSubscribe: true, canPublishData: false });
+  access.addGrant({ roomJoin: true, room: roomName, canPublish: false, canPublishSources: [TrackSource.MICROPHONE], canSubscribe: true, canPublishData: false });
   return access.toJwt();
 }
 async function setPublisher(roomName: string, identity: string, enabled: boolean) {
   try {
-    await livekit().updateParticipant(roomName, identity, { permission: { canPublish: enabled, canSubscribe: true, canPublishData: false } });
+    await livekit().updateParticipant(roomName, identity, { permission: { canPublish: enabled, canPublishSources: [TrackSource.MICROPHONE], canSubscribe: true, canPublishData: false } });
   } catch (error) {
     const message = error instanceof Error ? error.message.toLowerCase() : "";
     if (message.includes("participant") && (message.includes("not found") || message.includes("does not exist"))) return;
@@ -173,7 +174,7 @@ export function registerGroupRadioRoutes(app: Express) {
         await client.query("COMMIT");
       } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
       finally { client.release(); }
-      return res.status(201).json({ room: { id,code,name:parsed.data.name,description:parsed.data.description,visibility:parsed.data.visibility,maxParticipants:parsed.data.maxParticipants,expiresAt:expiresAt.toISOString() }, inviteCode, livekit: { url: lkUrl(), token: await participantToken(livekitRoomName,person) } });
+      return res.status(201).json({ room: { id,code,name:parsed.data.name,description:parsed.data.description,visibility:parsed.data.visibility,maxParticipants:parsed.data.maxParticipants,expiresAt:expiresAt.toISOString() }, inviteCode, livekit: { url: lkClientUrl(), token: await participantToken(livekitRoomName,person) } });
     } catch (error) {
       await livekit().deleteRoom(livekitRoomName).catch(() => {});
       console.error("group room create failed", error);
@@ -203,7 +204,7 @@ export function registerGroupRadioRoutes(app: Express) {
       }
       await client.query("UPDATE radio.group_rooms SET empty_since=NULL WHERE id=$1", [room.id]);
       await client.query("COMMIT");
-      return res.json({ room: { id:room.id,code:room.code,name:room.name,visibility:room.visibility,maxParticipants:room.max_participants }, livekit: { url:lkUrl(),token:await participantToken(room.livekit_room_name,person) } });
+      return res.json({ room: { id:room.id,code:room.code,name:room.name,visibility:room.visibility,maxParticipants:room.max_participants }, livekit: { url:lkClientUrl(),token:await participantToken(room.livekit_room_name,person) } });
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
       console.error("group room join failed", error);
