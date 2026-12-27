@@ -96,9 +96,10 @@ export async function initGroupRadio() {
   await db.query("CREATE TABLE IF NOT EXISTS radio.talk_requests (id bigserial PRIMARY KEY,room_id uuid NOT NULL REFERENCES radio.group_rooms(id) ON DELETE CASCADE,session_id text NOT NULL REFERENCES radio.guest_sessions(id) ON DELETE CASCADE,status varchar(12) NOT NULL,lease_id uuid,created_at timestamptz NOT NULL DEFAULT now(),granted_at timestamptz,finished_at timestamptz)");
   await db.query("CREATE INDEX IF NOT EXISTS group_rooms_public_idx ON radio.group_rooms(status,visibility,created_at DESC)");
   await db.query("CREATE INDEX IF NOT EXISTS group_rooms_expiry_idx ON radio.group_rooms(expires_at,empty_since)");
+  await db.query("CREATE INDEX IF NOT EXISTS group_rooms_talk_expiry_idx ON radio.group_rooms(talk_expires_at) WHERE current_speaker_session_id IS NOT NULL");
   await db.query("CREATE INDEX IF NOT EXISTS group_members_room_idx ON radio.group_members(room_id,status)");
   await db.query("CREATE INDEX IF NOT EXISTS talk_requests_queue_idx ON radio.talk_requests(room_id,status,created_at)");
-  const talkTimer = setInterval(() => { void expireTalkFloors().catch(error => console.error("talk floor timeout failed", error)); }, 1000);
+  const talkTimer = setInterval(() => { void expireTalkFloors().catch(error => console.error("talk floor timeout failed", error)); }, 250);
   const cleanupTimer = setInterval(() => { void cleanupGroupRadio().catch(error => console.error("group cleanup failed", error)); }, 15000);
   talkTimer.unref();
   cleanupTimer.unref();
