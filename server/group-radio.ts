@@ -124,6 +124,7 @@ export async function cleanupGroupRadio() {
       const locked = await client.query("SELECT * FROM radio.group_rooms WHERE id=$1 FOR UPDATE", [stale.room_id]);
       if (locked.rowCount) {
         staleRoom = locked.rows[0];
+        await client.query("UPDATE radio.talk_requests SET status='cancelled',finished_at=now() WHERE room_id=$1 AND session_id=$2 AND status='pending'", [stale.room_id,stale.session_id]);
         wasSpeaker = staleRoom.current_speaker_session_id === stale.session_id;
         if (wasSpeaker) {
           await client.query("UPDATE radio.talk_requests SET status='released',finished_at=now() WHERE room_id=$1 AND lease_id=$2", [stale.room_id,staleRoom.talk_lease_id]);
