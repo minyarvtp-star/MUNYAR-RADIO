@@ -23,6 +23,7 @@ export default function App(){
    if(m.type==="peer-left"){setPeer(false);setPeerTalking(false);pttHeld.current=false;rtcReady.current=false;setRtcConnected(false);stream.current?.getAudioTracks().forEach(t=>t.enabled=false);setTransmitting(false);setStatus("انقطع الطرف الآخر — القناة محفوظة مؤقتاً");}
    if(m.type==="ptt-busy"){setPeerTalking(true);setStatus("الطرف الآخر يتحدث الآن");}
    if(m.type==="ptt-available"){setPeerTalking(false);setStatus("القناة جاهزة — يمكنك التحدث");}
+   if(m.type==="ptt-timeout"){pttHeld.current=false;stream.current?.getAudioTracks().forEach(t=>t.enabled=false);setTransmitting(false);setStatus("انتهت مهلة الإرسال — اضغط مجدداً للتحدث");}
    if(m.type==="ptt-denied"){pttHeld.current=false;setPeerTalking(true);setStatus("الطرف الآخر يتحدث الآن — انتظر حتى ينتهي");}
    if(m.type==="ptt-granted"){
     if(pttHeld.current&&rtcReady.current&&stream.current){stream.current.getAudioTracks().forEach(t=>t.enabled=true);setTransmitting(true);setStatus("أنت على الهواء");}
