@@ -5,7 +5,7 @@ import type { WebSocket } from "ws";
 
 type Participant={id:string;tokenHash:string;ws?:WebSocket;lastSeen:number;everConnected?:boolean};
 type Room={code:string;participants:Map<string,Participant>;createdAt:number;expiresAt:number};
-const TTL=60*60*1000, GRACE=45*1000;
+const TTL=7*24*60*60*1000;
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
 const makeCode=()=>"MR-"+nanoid(9).toUpperCase();
 const testMode=process.env.NODE_ENV==="test";
@@ -52,7 +52,7 @@ export async function createRoom(){
  for(let attempt=0;attempt<5;attempt++){
   const code=makeCode(),client=await db.connect();
   try{await client.query("BEGIN");
-   await client.query("INSERT INTO radio.rooms(code,owner_id,created_at,expires_at) VALUES($1,$2,now(),now()+interval '1 hour')",[code,participantId]);
+   await client.query("INSERT INTO radio.rooms(code,owner_id,created_at,expires_at) VALUES($1,$2,now(),now()+interval '7 days')",[code,participantId]);
    await client.query("INSERT INTO radio.participants(id,room_code,token_hash,last_seen,connected) VALUES($1,$2,$3,now(),false)",[participantId,code,hash(token)]);
    await client.query("COMMIT");
    const p=newParticipant(participantId,token);localRooms.set(code,{code,participants:new Map([[participantId,p]]),createdAt:now,expiresAt:now+TTL});
@@ -65,12 +65,11 @@ export async function createRoom(){
 
 export async function joinRoom(input:string){
  const code=input.trim().toUpperCase(),participantId=nanoid(16),token=tokenFor(),now=Date.now();
- if(memoryMode){const room=testRooms.get(code);if(!room||room.expiresAt<now){testRooms.delete(code);throw new Error("الموجة غير موجودة أو انتهت صلاحيتها");}for(const [id,p] of room.participants)if(p.everConnected&&!p.ws&&now-p.lastSeen>=GRACE)room.participants.delete(id);if(room.participants.size>=2)throw new Error("هذه الموجة محجوزة بالفعل لشخصين");room.participants.set(participantId,newParticipant(participantId,token));return{code,participantId,token};}
+ if(memoryMode){const room=testRooms.get(code);if(!room||room.expiresAt<now){testRooms.delete(code);throw new Error("الموجة غير موجودة أو انتهت صلاحيتها");}if(room.participants.size>=2)throw new Error("هذه الموجة محجوزة بالفعل لشخصين");room.participants.set(participantId,newParticipant(participantId,token));return{code,participantId,token};}
  const client=await getPool().connect();
  try{await client.query("BEGIN");
   const room=await client.query("SELECT code,created_at,expires_at FROM radio.rooms WHERE code=$1 AND expires_at>now() FOR UPDATE",[code]);
   if(!room.rowCount){await client.query("ROLLBACK");throw new Error("الموجة غير موجودة أو انتهت صلاحيتها");}
-  await client.query("DELETE FROM radio.participants WHERE room_code=$1 AND connected=false AND ever_connected=true AND last_seen<now()-interval '45 seconds'",[code]);
   const count=await client.query("SELECT count(*)::int AS n FROM radio.participants WHERE room_code=$1",[code]);
   if(count.rows[0].n>=2){await client.query("ROLLBACK");throw new Error("هذه الموجة محجوزة بالفعل لشخصين");}
   await client.query("INSERT INTO radio.participants(id,room_code,token_hash,last_seen,connected) VALUES($1,$2,$3,now(),false)",[participantId,code,hash(token)]);
@@ -80,6 +79,16 @@ export async function joinRoom(input:string){
   else localRooms.set(code,{code,participants:new Map([[participantId,p]]),createdAt:Date.parse(room.rows[0].created_at),expiresAt:Date.parse(room.rows[0].expires_at)});
   return{code,participantId,token};
  }catch(e){await client.query("ROLLBACK").catch(()=>{});throw e;}finally{client.release();}
+}
+
+export async function resumeRoom(input:string,token:string){
+ const code=input.trim().toUpperCase();
+ if(token.length<32||token.length>128)return null;
+ if(memoryMode){const room=testRooms.get(code);if(!room||room.expiresAt<Date.now())return null;const participant=[...room.participants.values()].find(p=>p.tokenHash===hash(token));if(!participant)return null;participant.lastSeen=Date.now();return{code,participantId:participant.id,token};}
+ const result=await getPool().query(`SELECT p.id FROM radio.participants p JOIN radio.rooms r ON r.code=p.room_code WHERE p.room_code=$1 AND p.token_hash=$2 AND r.expires_at>now()`,[code,hash(token)]);
+ if(!result.rowCount)return null;
+ await getPool().query("UPDATE radio.participants SET last_seen=now() WHERE room_code=$1 AND id=$2",[code,result.rows[0].id]);
+ return{code,participantId:result.rows[0].id,token};
 }
 
 export async function authenticate(code:string,token:string){
@@ -107,18 +116,18 @@ export async function disconnect(code:string,id:string){
 
 export async function releaseRoom(code:string,token:string){
  const normalized=code.trim().toUpperCase(),tokenHash=hash(token);
- if(memoryMode){const room=testRooms.get(normalized);if(!room)return false;const ok=[...room.participants.values()].some(p=>p.tokenHash===tokenHash);if(!ok)return false;for(const p of room.participants.values())p.ws?.close(1000,"room-closed");testRooms.delete(normalized);return true;}
+ if(memoryMode){const room=testRooms.get(normalized);if(!room)return false;const owner=[...room.participants.values()][0];if(!owner||owner.tokenHash!==tokenHash)return false;for(const p of room.participants.values())p.ws?.close(1000,"room-closed");testRooms.delete(normalized);return true;}
  const client=await getPool().connect();
  try{await client.query("BEGIN");const auth=await client.query("SELECT p.id FROM radio.participants p JOIN radio.rooms r ON r.code=p.room_code WHERE p.room_code=$1 AND p.token_hash=$2 AND (r.owner_id IS NULL OR r.owner_id=p.id) FOR UPDATE OF p",[normalized,tokenHash]);if(!auth.rowCount){await client.query("ROLLBACK");return false;}await client.query("DELETE FROM radio.rooms WHERE code=$1",[normalized]);await client.query("COMMIT");const room=localRooms.get(normalized);for(const p of room?.participants.values()||[])p.ws?.close(1000,"room-closed");localRooms.delete(normalized);return true;}
  catch(e){await client.query("ROLLBACK").catch(()=>{});throw e;}finally{client.release();}
 }
 
 export async function cleanup(){
- if(memoryMode){const now=Date.now();for(const [code,room] of testRooms){if(room.expiresAt<=now){testRooms.delete(code);continue;}for(const [id,p] of room.participants)if(p.everConnected&&!p.ws&&now-p.lastSeen>=GRACE)room.participants.delete(id);if(room.participants.size===0)testRooms.delete(code);}return;}
+ if(memoryMode){const now=Date.now();for(const [code,room] of testRooms)if(room.expiresAt<=now)testRooms.delete(code);return;}
  const db=getPool();
+ // A disconnected participant keeps their reserved slot until the room expires.
+ // This allows the same device to resume with its original private token.
  await db.query("DELETE FROM radio.rooms WHERE expires_at<=now()");
- await db.query("DELETE FROM radio.participants WHERE connected=false AND ever_connected=true AND last_seen<now()-interval '45 seconds'");
- await db.query("DELETE FROM radio.rooms r WHERE NOT EXISTS(SELECT 1 FROM radio.participants p WHERE p.room_code=r.code)");
  for(const [code,room] of localRooms){const alive=await db.query("SELECT id FROM radio.participants WHERE room_code=$1",[code]);const ids=new Set(alive.rows.map((x:any)=>x.id));for(const id of room.participants.keys())if(!ids.has(id))room.participants.delete(id);if(!ids.size)localRooms.delete(code);}
 }
 

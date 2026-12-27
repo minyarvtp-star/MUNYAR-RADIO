@@ -1,1 +1,21 @@
-{"name":"MUNYAR RADIO","short_name":"MUNYAR RADIO","start_url":"/","display":"standalone","background_color":"#07111d","theme_color":"#07111d","lang":"ar","dir":"rtl","icons":[]}
+{
+  "name": "MUNYAR RADIO",
+  "short_name": "MUNYAR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07111d",
+  "theme_color": "#07111d",
+  "lang": "ar",
+  "dir": "rtl",
+  "description": "MUNYAR RADIO — اتصال صوتي خاص عبر موجة مشتركة.",
+  "icons": [
+    {
+      "src": "/icons/munyar-radio.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

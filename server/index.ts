@@ -6,9 +6,11 @@ import {fileURLToPath} from "node:url";
 import {WebSocketServer,WebSocket} from "ws";
 import {z} from "zod";
 import {rateLimit} from "express-rate-limit";
-import {authenticate,createRoom,disconnect,initDatabase,joinRoom,releaseRoom} from "./rooms";
+import {authenticate,createRoom,disconnect,initDatabase,joinRoom,releaseRoom,resumeRoom} from "./rooms";
 const app=express();app.disable("x-powered-by");app.set("trust proxy",1);
-const allowed=(process.env.APP_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);
+const configuredOrigins=(process.env.APP_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);
+// Capacitor Android WebView origins used by the installed native client.
+const allowed=[...new Set([...configuredOrigins,"https://localhost","http://localhost","capacitor://localhost"])];
 app.use(cors({origin:(origin,cb)=>{if(!origin||allowed.includes(origin))return cb(null,true);return cb(new Error("Origin not allowed"));}}));
 app.use(express.json({limit:"12kb"}));
 app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
@@ -17,11 +19,13 @@ app.get("/api/health",(_req,res)=>res.json({ok:true,service:"munyar-radio",stora
 app.get("/api/ice",async(_req,res)=>{const fallback:any[]=[{urls:"stun:stun.l.google.com:19302"}];const urls=(process.env.TURN_URLS||"").split(",").map(x=>x.trim()).filter(Boolean);if(urls.length&&process.env.TURN_USERNAME&&process.env.TURN_CREDENTIAL)fallback.push({urls,username:process.env.TURN_USERNAME,credential:process.env.TURN_CREDENTIAL});try{const domain=(process.env.METERED_DOMAIN||"").trim().replace("https://","").replace("http://","").split("/")[0];const key=process.env.METERED_TURN_API_KEY;if(domain.endsWith(".metered.live")&&key){const response=await fetch("https://"+domain+"/api/v1/turn/credentials?apiKey="+encodeURIComponent(key),{signal:AbortSignal.timeout(5000)});if(response.ok){const data=await response.json();if(Array.isArray(data)&&data.length){res.setHeader("Cache-Control","no-store");return res.json({iceServers:data});}}}}catch(e){console.error("TURN credentials unavailable; using STUN fallback",e);}res.setHeader("Cache-Control","no-store");return res.json({iceServers:fallback});});
 app.post("/api/rooms",async(_req,res)=>{try{res.status(201).json(await createRoom());}catch(e){console.error("create room failed",e);res.status(503).json({error:"تعذر إنشاء الموجة حالياً"});}});
 app.delete("/api/rooms/:code",async(req,res)=>{const token=req.header("x-room-token")||"";if(token.length<32)return res.status(401).json({error:"رمز التفويض غير صالح"});try{if(!await releaseRoom(req.params.code,token))return res.status(404).json({error:"الموجة غير موجودة أو لا تملك صلاحية إنهائها"});return res.status(204).end();}catch(e){console.error("release room failed",e);return res.status(503).json({error:"تعذر إنهاء الموجة حالياً"});}});
+app.post("/api/rooms/resume",async(req,res)=>{const v=z.object({code:z.string().min(5).max(12),token:z.string().min(32).max(128)}).safeParse(req.body);if(!v.success)return res.status(400).json({error:"بيانات استعادة الجلسة غير صالحة"});try{const session=await resumeRoom(v.data.code,v.data.token);if(!session)return res.status(404).json({error:"انتهت صلاحية الجلسة أو تعذر استعادتها"});return res.json(session);}catch(e){console.error("resume room failed",e);return res.status(503).json({error:"تعذر استعادة القناة حالياً"});}});
 app.post("/api/rooms/join",async(req,res)=>{const v=z.object({code:z.string().min(5).max(12)}).safeParse(req.body);if(!v.success)return res.status(400).json({error:"رمز الموجة غير صالح"});try{res.json(await joinRoom(v.data.code));}catch(e){res.status(e instanceof Error&&e.message.includes("غير موجودة")?404:409).json({error:e instanceof Error?e.message:"تعذر الانضمام"});}});
 // Serve the compiled Vite frontend from the production build directory.
 // This file runs from dist-server/, so ../dist is the generated browser app.
 const webRoot=resolve(dirname(fileURLToPath(import.meta.url)),"../dist");
 app.use(express.static(webRoot,{index:false,fallthrough:true}));
+app.use("/api",(req,res)=>res.status(404).json({error:"مسار API غير موجود",path:req.path}));
 app.get("*",(req,res,next)=>{
   if(req.path.startsWith("/api/")||req.path==="/signal")return next();
   res.sendFile(resolve(webRoot,"index.html"),err=>{if(err)next(err);});
@@ -33,9 +37,13 @@ const server=createServer(app),wss=new WebSocketServer({noServer:true,maxPayload
 const ipAttempts=new Map<string,{count:number;reset:number}>();
 server.on("upgrade",(req,socket,head)=>{
  const u=new URL(req.url||"/","http://localhost"),origin=req.headers.origin||"",ip=(req.headers["x-forwarded-for"]?.toString().split(",")[0]||req.socket.remoteAddress||"unknown").trim(),now=Date.now();
- if(u.pathname!=="/signal"||!origin||!allowed.includes(origin)){socket.write("HTTP/1.1 403 Forbidden\\r\\n\\r\\n");socket.destroy();return;}
+ if(u.pathname!=="/signal"||!origin||!allowed.includes(origin)){socket.write("HTTP/1.1 403 Forbidden\\r\
+\\r\
+");socket.destroy();return;}
  const attempt=ipAttempts.get(ip);
- if(attempt&&attempt.reset>now&&attempt.count>=30){socket.write("HTTP/1.1 429 Too Many Requests\\r\\n\\r\\n");socket.destroy();return;}
+ if(attempt&&attempt.reset>now&&attempt.count>=30){socket.write("HTTP/1.1 429 Too Many Requests\\r\
+\\r\
+");socket.destroy();return;}
  if(!attempt||attempt.reset<=now)ipAttempts.set(ip,{count:1,reset:now+60_000});else attempt.count++;
  if(ipAttempts.size>5000)for(const [key,value] of ipAttempts)if(value.reset<=now)ipAttempts.delete(key);
  wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));
