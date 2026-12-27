@@ -211,7 +211,7 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
     held.current = false;
     const room = activeRef.current;
     const person = guestRef.current;
-    if (!room || !person) return;
+    if (!room || !person) { releasing.current = false; return; }
     try {
       const state = await loadState(room, person);
       if (state?.current_speaker_session_id === person.sessionId && state.talk_lease_id) {
