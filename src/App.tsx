@@ -3,7 +3,9 @@ import {RadioTower,Signal,Mic,MicOff,Copy,Power,LockKeyhole,Waves,Volume2,Volume
 import {summarizeConnectionStats} from "./lib/connection-quality";
 async function api(path:string,body?:unknown){const r=await fetch("/api"+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر إتمام العملية");return d;}
 export default function App(){
- const allowedPages=["radio","channels","about","policy"];\n const readPage=()=>{const requested=location.hash.replace("#","");return allowedPages.includes(requested)?requested:"radio";};\n const[page,setPage]=useState(readPage);
+ const allowedPages=["radio","channels","about","policy"];
+ const readPage=()=>{const requested=location.hash.replace("#","");return allowedPages.includes(requested)?requested:"radio";};
+ const[page,setPage]=useState(readPage);
  const go=(next:string)=>{setPage(next);history.replaceState(null,"","#"+next);};
  useEffect(()=>{const sync=()=>setPage(readPage());window.addEventListener("hashchange",sync);return()=>window.removeEventListener("hashchange",sync);},[]);
  const[code,setCode]=useState(""),[room,setRoom]=useState<{code:string;participantId:string;token:string}|null>(null),[busy,setBusy]=useState(false),[transmitting,setTransmitting]=useState(false),[peerTalking,setPeerTalking]=useState(false),[status,setStatus]=useState("جاهز للاتصال"),[error,setError]=useState(""),[peer,setPeer]=useState(false),[rtcConnected,setRtcConnected]=useState(false);
