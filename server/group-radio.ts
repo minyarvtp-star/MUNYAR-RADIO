@@ -7,6 +7,7 @@ import { databasePool, hasPersistentDatabase } from "./rooms";
 const TALK_SECONDS = 60;
 const EMPTY_GRACE_SECONDS = 90;
 const MAX_PARTICIPANTS = 50;
+const MAX_ACTIVE_OWNED_ROOMS = 3;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const token = (bytes = 32) => randomBytes(bytes).toString("base64url");
 const lkHost = () => (process.env.LIVEKIT_URL || "").trim().replace(/^wss:/i,"https:").replace(/^ws:/i,"http:").replace(/\/+$/, "");
@@ -193,6 +194,8 @@ export function registerGroupRadioRoutes(app: Express) {
     if (!requireLiveKit(res)) return;
     const parsed = z.object({ name: z.string().trim().min(2).max(48), description: z.string().trim().max(180).default(""), visibility: z.enum(["public","private"]).default("public"), maxParticipants: z.number().int().min(2).max(MAX_PARTICIPANTS).default(MAX_PARTICIPANTS) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "بيانات الغرفة غير صالحة." });
+    const ownedRooms = await databasePool().query("SELECT count(*)::int AS total FROM radio.group_rooms WHERE owner_session_id=$1 AND status='active' AND expires_at>now()", [person.id]);
+    if (ownedRooms.rows[0].total >= MAX_ACTIVE_OWNED_ROOMS) return res.status(429).json({ error: "يمكنك امتلاك ثلاث غرف نشطة كحد أقصى." });
     const id = randomUUID();
     const code = "MR-" + randomBytes(4).toString("hex").toUpperCase();
     const livekitRoomName = "munyar-" + id;
