@@ -1,4 +1,5 @@
-import express from "express";\nimport {timingSafeEqual} from "node:crypto";
+import express from "express";
+import {timingSafeEqual} from "node:crypto";
 import cors from "cors";
 import {createServer} from "node:http";
 import {dirname,resolve} from "node:path";
@@ -15,7 +16,8 @@ app.use(express.json({limit:"12kb"}));
 app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
 app.use((_req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("X-Frame-Options","DENY");res.setHeader("Strict-Transport-Security","max-age=31536000; includeSubDomains");res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: stun: turn: turns:; media-src 'self' blob:; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("Permissions-Policy","camera=(), microphone=(self), geolocation=()");res.setHeader("Cross-Origin-Opener-Policy","same-origin");res.setHeader("Cross-Origin-Resource-Policy","same-origin");next();});
 app.use("/api/rooms",rateLimit({windowMs:60_000,max:20,standardHeaders:true,legacyHeaders:false}));
-app.get("/api/health",(_req,res)=>res.json({ok:true,service:"munyar-wave",storage:process.env.DATABASE_URL?"postgres":"ephemeral",mode:"two-person-push-to-talk"}));\napp.get("/api/admin/overview",async(req,res)=>{const expected=process.env.ADMIN_ACCESS_KEY||"",provided=req.header("x-admin-key")||"";if(expected.length<24)return res.status(503).json({error:"لوحة الإدارة غير مفعّلة بعد. يجب ضبط ADMIN_ACCESS_KEY في إعدادات الخادم."});const a=Buffer.from(expected),b=Buffer.from(provided);if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(401).json({error:"مفتاح الإدارة غير صحيح"});try{return res.setHeader("Cache-Control","no-store").json(await getAdminSnapshot());}catch(e){console.error("admin overview failed",e);return res.status(503).json({error:"تعذر تحميل بيانات التشغيل"});}});
+app.get("/api/health",(_req,res)=>res.json({ok:true,service:"munyar-wave",storage:process.env.DATABASE_URL?"postgres":"ephemeral",mode:"two-person-push-to-talk"}));
+app.get("/api/admin/overview",async(req,res)=>{const expected=process.env.ADMIN_ACCESS_KEY||"",provided=req.header("x-admin-key")||"";if(expected.length<24)return res.status(503).json({error:"لوحة الإدارة غير مفعّلة بعد. يجب ضبط ADMIN_ACCESS_KEY في إعدادات الخادم."});const a=Buffer.from(expected),b=Buffer.from(provided);if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(401).json({error:"مفتاح الإدارة غير صحيح"});try{return res.setHeader("Cache-Control","no-store").json(await getAdminSnapshot());}catch(e){console.error("admin overview failed",e);return res.status(503).json({error:"تعذر تحميل بيانات التشغيل"});}});
 app.get("/api/ice",async(_req,res)=>{const fallback:any[]=[{urls:"stun:stun.l.google.com:19302"}];const urls=(process.env.TURN_URLS||"").split(",").map(x=>x.trim()).filter(Boolean);if(urls.length&&process.env.TURN_USERNAME&&process.env.TURN_CREDENTIAL)fallback.push({urls,username:process.env.TURN_USERNAME,credential:process.env.TURN_CREDENTIAL});try{const domain=(process.env.METERED_DOMAIN||"").trim().replace("https://","").replace("http://","").split("/")[0];const key=process.env.METERED_TURN_API_KEY;if(domain.endsWith(".metered.live")&&key){const response=await fetch("https://"+domain+"/api/v1/turn/credentials?apiKey="+encodeURIComponent(key),{signal:AbortSignal.timeout(5000)});if(response.ok){const data=await response.json();if(Array.isArray(data)&&data.length){res.setHeader("Cache-Control","no-store");return res.json({iceServers:data});}}}}catch(e){console.error("TURN credentials unavailable; using STUN fallback",e);}res.setHeader("Cache-Control","no-store");return res.json({iceServers:fallback});});
 app.post("/api/rooms",async(_req,res)=>{try{res.status(201).json(await createRoom());}catch(e){console.error("create room failed",e);res.status(503).json({error:"تعذر إنشاء الموجة حالياً"});}});
 app.delete("/api/rooms/:code",async(req,res)=>{const token=req.header("x-room-token")||"";if(token.length<32)return res.status(401).json({error:"رمز التفويض غير صالح"});try{if(!await releaseRoom(req.params.code,token))return res.status(404).json({error:"الموجة غير موجودة أو لا تملك صلاحية إنهائها"});return res.status(204).end();}catch(e){console.error("release room failed",e);return res.status(503).json({error:"تعذر إنهاء الموجة حالياً"});}});
@@ -36,9 +38,13 @@ const server=createServer(app),wss=new WebSocketServer({noServer:true,maxPayload
 const ipAttempts=new Map<string,{count:number;reset:number}>();
 server.on("upgrade",(req,socket,head)=>{
  const u=new URL(req.url||"/","http://localhost"),origin=req.headers.origin||"",ip=(req.headers["x-forwarded-for"]?.toString().split(",")[0]||req.socket.remoteAddress||"unknown").trim(),now=Date.now();
- if(u.pathname!=="/signal"||!origin||!allowed.includes(origin)){socket.write("HTTP/1.1 403 Forbidden\\r\\n\\r\\n");socket.destroy();return;}
+ if(u.pathname!=="/signal"||!origin||!allowed.includes(origin)){socket.write("HTTP/1.1 403 Forbidden\\r\
+\\r\
+");socket.destroy();return;}
  const attempt=ipAttempts.get(ip);
- if(attempt&&attempt.reset>now&&attempt.count>=30){socket.write("HTTP/1.1 429 Too Many Requests\\r\\n\\r\\n");socket.destroy();return;}
+ if(attempt&&attempt.reset>now&&attempt.count>=30){socket.write("HTTP/1.1 429 Too Many Requests\\r\
+\\r\
+");socket.destroy();return;}
  if(!attempt||attempt.reset<=now)ipAttempts.set(ip,{count:1,reset:now+60_000});else attempt.count++;
  if(ipAttempts.size>5000)for(const [key,value] of ipAttempts)if(value.reset<=now)ipAttempts.delete(key);
  wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));
@@ -81,4 +87,4 @@ wss.on("connection",(ws:WebSocket)=>{
 const heartbeat=setInterval(()=>{for(const client of wss.clients){const socket=client as WebSocket & {isAlive?:boolean};if(socket.isAlive===false){socket.terminate();continue;}socket.isAlive=false;try{socket.ping();}catch{socket.terminate();}}},25_000);
 heartbeat.unref();
 const port=Number(process.env.PORT||8787);
-initDatabase().then(()=>server.listen(port,"0.0.0.0",()=>console.log("MUNYAR WAVE listening on "+port))).catch(e=>{console.error("MUNYAR RADIO database startup failed",e);process.exit(1);});
+initDatabase().then(()=>server.listen(port,"0.0.0.0",()=>console.log("MUNYAR WAVE listening on "+port))).catch(e=>{console.error("MUNYAR WAVE database startup failed",e);process.exit(1);});
