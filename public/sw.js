@@ -1,4 +1,4 @@
-const CACHE_NAME = "munyar-radio-shell-v1";
+const CACHE_NAME = "munyar-wave-shell-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/radio-icon.svg"];
 
 self.addEventListener("install", event => {
