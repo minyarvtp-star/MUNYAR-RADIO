@@ -45,13 +45,16 @@ server.on("upgrade",(req,socket,head)=>{
 });
 wss.on("connection",(ws:WebSocket)=>{
  let room:any,participant:any;
- let authenticated=false,signalCount=0,signalWindow=Date.now();
+ let authenticated=false,authPending=false,signalCount=0,signalWindow=Date.now(),pttCount=0,pttWindow=Date.now();
+ (ws as WebSocket & {isAlive?:boolean}).isAlive=true;ws.on("pong",()=>{(ws as WebSocket & {isAlive?:boolean}).isAlive=true;});
  const authTimer=setTimeout(()=>{if(!authenticated)ws.close(1008,"authentication-required");},5000);
  ws.on("message",raw=>{
   let message:any;
   try{message=JSON.parse(raw.toString());}catch{ws.close(1003,"invalid-json");return;}
   if(!authenticated){
+   if(authPending){ws.close(1008,"auth-in-progress");return;}
    if(message?.type!=="auth"||typeof message.code!=="string"||typeof message.token!=="string"||message.code.length>12||message.token.length>128){ws.close(1008,"invalid-auth");return;}
+   authPending=true;
    void authenticate(message.code,message.token).then(auth=>{
     if(!auth){ws.close(1008,"unauthorized");return;}
     room=auth.room;participant=auth.participant;authenticated=true;clearTimeout(authTimer);
@@ -62,7 +65,7 @@ wss.on("connection",(ws:WebSocket)=>{
    }).catch(error=>{console.error("websocket authentication failed",error);ws.close(1011,"auth-error");});
    return;
   }
-  if(message?.type==="ptt-request"){if(requestPtt(room,participant.id)){ws.send(JSON.stringify({type:"ptt-granted"}));for(const peer of room.participants.values())if(peer.id!==participant.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"ptt-busy"}));}else ws.send(JSON.stringify({type:"ptt-denied"}));return;}
+  if(message?.type==="ptt-request"){const now=Date.now();if(now-pttWindow>=10_000){pttWindow=now;pttCount=0;}if(++pttCount>20){ws.close(1008,"ptt-rate-limit");return;}if(requestPtt(room,participant.id,expiredId=>{const speaker=room.participants.get(expiredId);if(speaker?.ws?.readyState===WebSocket.OPEN)speaker.ws.send(JSON.stringify({type:"ptt-timeout"}));for(const peer of room.participants.values())if(peer.id!==expiredId&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"ptt-available"}));})){ws.send(JSON.stringify({type:"ptt-granted"}));for(const peer of room.participants.values())if(peer.id!==participant.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"ptt-busy"}));}else ws.send(JSON.stringify({type:"ptt-denied"}));return;}
   if(message?.type==="ptt-release"){if(releasePtt(room,participant.id))for(const peer of room.participants.values())if(peer.id!==participant.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"ptt-available"}));return;}
   if(message?.type!=="signal"||!message.data||typeof message.data!=="object"||Array.isArray(message.data)){ws.close(1008,"invalid-signal");return;}
   const now=Date.now();if(now-signalWindow>=10_000){signalWindow=now;signalCount=0;}if(++signalCount>80){ws.close(1008,"signal-rate-limit");return;}
@@ -72,8 +75,10 @@ wss.on("connection",(ws:WebSocket)=>{
   else {ws.close(1008,"invalid-signal-payload");return;}
   for(const peer of room!.participants.values())if(peer.id!==participant!.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"signal",data:safe}));
  });
- ws.on("close",()=>{clearTimeout(authTimer);if(authenticated&&room&&participant){if(participant.ws===ws)participant.ws=undefined;if(releasePtt(room,participant.id))for(const peer of room.participants.values())if(peer.id!==participant.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"ptt-available"}));void disconnect(room.code,participant.id).catch(e=>console.error("disconnect failed",e));for(const peer of room.participants.values())if(peer.id!==participant.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"peer-left"}));}});
+ ws.on("close",()=>{clearTimeout(authTimer);if(authenticated&&room&&participant){void disconnect(room.code,participant.id,ws).then(disconnected=>{if(!disconnected)return;if(releasePtt(room,participant.id))for(const peer of room.participants.values())if(peer.id!==participant.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"ptt-available"}));for(const peer of room.participants.values())if(peer.id!==participant.id&&peer.ws?.readyState===WebSocket.OPEN)peer.ws.send(JSON.stringify({type:"peer-left"}));}).catch(e=>console.error("disconnect failed",e));}});
  ws.on("error",e=>console.warn("websocket error",e));
 });
+const heartbeat=setInterval(()=>{for(const client of wss.clients){const socket=client as WebSocket & {isAlive?:boolean};if(socket.isAlive===false){socket.terminate();continue;}socket.isAlive=false;try{socket.ping();}catch{socket.terminate();}}},25_000);
+heartbeat.unref();
 const port=Number(process.env.PORT||8787);
 initDatabase().then(()=>server.listen(port,"0.0.0.0",()=>console.log("MUNYAR RADIO listening on "+port))).catch(e=>{console.error("MUNYAR RADIO database startup failed",e);process.exit(1);});
