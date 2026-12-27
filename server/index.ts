@@ -8,7 +8,7 @@ import {z} from "zod";
 import {rateLimit} from "express-rate-limit";
 import {authenticate,createRoom,disconnect,initDatabase,joinRoom,releaseRoom,resumeRoom} from "./rooms";
 const app=express();app.disable("x-powered-by");app.set("trust proxy",1);
-const allowed=(process.env.APP_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);
+const configuredOrigins=(process.env.APP_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);\n// Capacitor Android WebView origins used by the installed native client.\nconst allowed=[...new Set([...configuredOrigins,"https://localhost","http://localhost","capacitor://localhost"])];
 app.use(cors({origin:(origin,cb)=>{if(!origin||allowed.includes(origin))return cb(null,true);return cb(new Error("Origin not allowed"));}}));
 app.use(express.json({limit:"12kb"}));
 app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
@@ -23,7 +23,7 @@ app.post("/api/rooms/join",async(req,res)=>{const v=z.object({code:z.string().mi
 // This file runs from dist-server/, so ../dist is the generated browser app.
 const webRoot=resolve(dirname(fileURLToPath(import.meta.url)),"../dist");
 app.use(express.static(webRoot,{index:false,fallthrough:true}));
-app.get("*",(req,res,next)=>{
+app.use("/api",(req,res)=>res.status(404).json({error:"مسار API غير موجود",path:req.path}));\napp.get("*",(req,res,next)=>{
   if(req.path.startsWith("/api/")||req.path==="/signal")return next();
   res.sendFile(resolve(webRoot,"index.html"),err=>{if(err)next(err);});
 });
