@@ -60,5 +60,6 @@ CREATE TABLE IF NOT EXISTS radio.talk_requests (
 
 CREATE INDEX IF NOT EXISTS group_rooms_public_idx ON radio.group_rooms(status, visibility, created_at DESC);
 CREATE INDEX IF NOT EXISTS group_rooms_expiry_idx ON radio.group_rooms(expires_at, empty_since);
+CREATE INDEX IF NOT EXISTS group_rooms_talk_expiry_idx ON radio.group_rooms(talk_expires_at) WHERE current_speaker_session_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS group_members_room_idx ON radio.group_members(room_id, status);
 CREATE INDEX IF NOT EXISTS talk_requests_queue_idx ON radio.talk_requests(room_id, status, created_at);
