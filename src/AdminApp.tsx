@@ -6,19 +6,22 @@ type Overview={activeRooms:number;participants:number;connectedParticipants:numb
 const formatDate=(value:number)=>new Intl.DateTimeFormat("ar",{dateStyle:"medium",timeStyle:"short"}).format(new Date(value));
 
 export default function AdminApp(){
- const [key,setKey]=useState("");
+ const [identity,setIdentity]=useState("");
+ const [username,setUsername]=useState("");
+ const [email,setEmail]=useState("");
+ const [password,setPassword]=useState("");
+ const [configured,setConfigured]=useState<boolean|null>(null);
  const [data,setData]=useState<Overview|null>(null);
  const [error,setError]=useState("");
  const [busy,setBusy]=useState(false);
  const [lastUpdated,setLastUpdated]=useState<number|null>(null);
  const [autoRefresh,setAutoRefresh]=useState(true);
- const [showKey,setShowKey]=useState(false);
+ const [showPassword,setShowPassword]=useState(false);
 
- const load=useCallback(async(currentKey=key)=>{
-  if(!currentKey)return;
+ const load=useCallback(async()=>{
   setBusy(true);setError("");
   try{
-   const response=await fetch("/api/admin/overview",{headers:{"x-admin-key":currentKey},cache:"no-store"});
+   const response=await fetch("/api/admin/overview",{credentials:"same-origin",cache:"no-store"});
    const result=await response.json();
    if(!response.ok)throw new Error(result.error||"تعذر تحميل بيانات الإدارة");
    setData(result);setLastUpdated(Date.now());
@@ -27,7 +30,11 @@ export default function AdminApp(){
    setError(message);
    if(/مفتاح|غير صحيح|غير مفعّلة|401|503/i.test(message))setData(null);
   }finally{setBusy(false);}
- },[key]);
+ },[]);
+
+ useEffect(()=>{
+  void fetch("/api/admin/setup-status",{cache:"no-store"}).then(r=>r.json()).then(async v=>{setConfigured(!!v.configured);if(v.configured){const session=await fetch("/api/admin/session",{credentials:"same-origin",cache:"no-store"});if(session.ok)await load();}}).catch(()=>setError("تعذر الاتصال بالخادم."));
+ },[]);
 
  useEffect(()=>{
   if(!data||!autoRefresh)return;
@@ -35,8 +42,8 @@ export default function AdminApp(){
   return()=>window.clearInterval(timer);
  },[data,autoRefresh,load]);
 
- const logout=()=>{setData(null);setKey("");setError("");setLastUpdated(null);};
- const signIn=(event:React.FormEvent)=>{event.preventDefault();void load(key);};
+ const logout=async()=>{await fetch("/api/admin/logout",{method:"POST",credentials:"same-origin"});setData(null);setIdentity("");setPassword("");setError("");setLastUpdated(null);};
+ const signIn=async(event:React.FormEvent)=>{event.preventDefault();setBusy(true);setError("");try{const response=await fetch(configured?"/api/admin/login":"/api/admin/setup",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(configured?{identity,password}:{username,email,password})});const result=await response.json();if(!response.ok)throw new Error(result.error||"تعذر التحقق من الحساب");setConfigured(true);setPassword("");await load();}catch(e){setError(e instanceof Error?e.message:"تعذر الاتصال بالخادم");}finally{setBusy(false);}};
 
  return <main className="admin-shell">
   <header className="admin-topbar">
@@ -48,12 +55,14 @@ export default function AdminApp(){
    <div className="login-orbit"><div className="login-icon"><ShieldCheck size={30}/></div></div>
    <span className="eyebrow">SECURE ADMIN ACCESS</span>
    <h1>بوابة <em>المسؤولين</em></h1>
-   <p>هذه لوحة مستقلة عن واجهة المستخدم العامة. سجّل الدخول بمفتاح الإدارة المخصص للخادم.</p>
+   <p>{configured===false?"أنشئ حساب المدير الأول. يُسمح بإنشاء هذا الحساب مرة واحدة فقط.":"سجّل الدخول إلى لوحة الإدارة بحسابك المحمي."}</p>
    <form className="login-card" onSubmit={signIn}>
-    <label htmlFor="admin-secret">مفتاح الإدارة</label>
-    <input id="admin-secret" type={showKey?"text":"password"} autoComplete="current-password" value={key} onChange={e=>setKey(e.target.value)} placeholder="أدخل المفتاح السري" minLength={24} required/>
-    <label className="show-key"><input type="checkbox" checked={showKey} onChange={e=>setShowKey(e.target.checked)}/> إظهار المفتاح أثناء الكتابة</label>
-    <button className="primary-button" type="submit" disabled={busy||key.length<24}><ShieldCheck size={17}/>{busy?"جارٍ التحقق من الهوية…":"دخول إلى لوحة الإدارة"}</button>
+    {configured===false&&<><label htmlFor="admin-username">اسم المدير</label><input id="admin-username" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} placeholder="اسم المستخدم" minLength={3} maxLength={32} required/><label htmlFor="admin-email">البريد الإلكتروني</label><input id="admin-email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" required/></>}
+    {configured===true&&<><label htmlFor="admin-identity">اسم المستخدم أو البريد الإلكتروني</label><input id="admin-identity" autoComplete="username" value={identity} onChange={e=>setIdentity(e.target.value)} placeholder="اسم المستخدم أو البريد" required/></>}
+    <label htmlFor="admin-password">كلمة المرور {configured===false?"(12 حرفاً على الأقل)":""}</label>
+    <input id="admin-password" type={showPassword?"text":"password"} autoComplete={configured===false?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="أدخل كلمة المرور" minLength={configured===false?12:1} maxLength={128} required/>
+    <label className="show-key"><input type="checkbox" checked={showPassword} onChange={e=>setShowPassword(e.target.checked)}/> إظهار كلمة المرور أثناء الكتابة</label>
+    <button className="primary-button" type="submit" disabled={busy||(configured===false?(!username||!email||password.length<12):(!identity||!password))}><ShieldCheck size={17}/>{busy?"جارٍ التحقق…":configured===false?"إنشاء حساب المدير الأول":"تسجيل الدخول إلى لوحة الإدارة"}</button>
     {error&&<div className="error-box" role="alert"><AlertCircle size={17}/>{error}</div>}
    </form>
    <div className="login-foot"><ShieldCheck size={14}/> اتصال مشفر • لا يتم حفظ مفتاحك في المتصفح</div>

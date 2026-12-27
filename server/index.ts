@@ -1,5 +1,4 @@
 import express from "express";
-import {timingSafeEqual} from "node:crypto";
 import cors from "cors";
 import {createServer} from "node:http";
 import {dirname,resolve} from "node:path";
@@ -9,6 +8,7 @@ import {z} from "zod";
 import {rateLimit} from "express-rate-limit";
 import {authenticate,createRoom,disconnect,getAdminSnapshot,initDatabase,joinRoom,releaseRoom} from "./rooms";
 import {requestPtt,releasePtt} from "./ptt-floor";
+import {adminSession,initAdminAuth,loginAdmin,logoutAdmin,requireAdmin,setupAdmin,setupStatus} from "./admin-auth";
 const app=express();app.disable("x-powered-by");app.set("trust proxy",1);
 const allowed=(process.env.APP_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);
 app.use(cors({origin:(origin,cb)=>{if(!origin||allowed.includes(origin))return cb(null,true);return cb(new Error("Origin not allowed"));}}));
@@ -18,7 +18,12 @@ app.use((_req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.
 app.use("/api/rooms",rateLimit({windowMs:60_000,max:20,standardHeaders:true,legacyHeaders:false}));
 app.use("/api/admin",rateLimit({windowMs:60_000,max:8,standardHeaders:true,legacyHeaders:false}));
 app.get("/api/health",(_req,res)=>res.json({ok:true,service:"munyar-wave",storage:process.env.DATABASE_URL?"postgres":"ephemeral",mode:"two-person-push-to-talk"}));
-app.get("/api/admin/overview",async(req,res)=>{const expected=process.env.ADMIN_ACCESS_KEY||"",provided=req.header("x-admin-key")||"";if(expected.length<24)return res.status(503).json({error:"لوحة الإدارة غير مفعّلة بعد. يجب ضبط ADMIN_ACCESS_KEY في إعدادات الخادم."});const a=Buffer.from(expected),b=Buffer.from(provided);if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(401).json({error:"مفتاح الإدارة غير صحيح"});try{return res.setHeader("Cache-Control","no-store").json(await getAdminSnapshot());}catch(e){console.error("admin overview failed",e);return res.status(503).json({error:"تعذر تحميل بيانات التشغيل"});}});
+app.get("/api/admin/setup-status",setupStatus);
+app.post("/api/admin/setup",setupAdmin);
+app.post("/api/admin/login",loginAdmin);
+app.post("/api/admin/logout",logoutAdmin);
+app.get("/api/admin/session",requireAdmin,adminSession);
+app.get("/api/admin/overview",requireAdmin,async(_req,res)=>{try{return res.setHeader("Cache-Control","no-store").json(await getAdminSnapshot());}catch(e){console.error("admin overview failed",e);return res.status(503).json({error:"تعذر تحميل بيانات التشغيل"});}});
 app.get("/api/ice",async(_req,res)=>{const fallback:any[]=[{urls:"stun:stun.l.google.com:19302"}];const urls=(process.env.TURN_URLS||"").split(",").map(x=>x.trim()).filter(Boolean);if(urls.length&&process.env.TURN_USERNAME&&process.env.TURN_CREDENTIAL)fallback.push({urls,username:process.env.TURN_USERNAME,credential:process.env.TURN_CREDENTIAL});try{const domain=(process.env.METERED_DOMAIN||"").trim().replace("https://","").replace("http://","").split("/")[0];const key=process.env.METERED_TURN_API_KEY;if(domain.endsWith(".metered.live")&&key){const response=await fetch("https://"+domain+"/api/v1/turn/credentials?apiKey="+encodeURIComponent(key),{signal:AbortSignal.timeout(5000)});if(response.ok){const data=await response.json();if(Array.isArray(data)&&data.length){res.setHeader("Cache-Control","no-store");return res.json({iceServers:data});}}}}catch(e){console.error("TURN credentials unavailable; using STUN fallback",e);}res.setHeader("Cache-Control","no-store");return res.json({iceServers:fallback});});
 app.post("/api/rooms",async(_req,res)=>{try{res.status(201).json(await createRoom());}catch(e){console.error("create room failed",e);res.status(503).json({error:"تعذر إنشاء الموجة حالياً"});}});
 app.delete("/api/rooms/:code",async(req,res)=>{const token=req.header("x-room-token")||"";if(token.length<32)return res.status(401).json({error:"رمز التفويض غير صالح"});try{if(!await releaseRoom(req.params.code,token))return res.status(404).json({error:"الموجة غير موجودة أو لا تملك صلاحية إنهائها"});return res.status(204).end();}catch(e){console.error("release room failed",e);return res.status(503).json({error:"تعذر إنهاء الموجة حالياً"});}});
@@ -90,4 +95,4 @@ wss.on("connection",(ws:WebSocket)=>{
 const heartbeat=setInterval(()=>{for(const client of wss.clients){const socket=client as WebSocket & {isAlive?:boolean};if(socket.isAlive===false){socket.terminate();continue;}socket.isAlive=false;try{socket.ping();}catch{socket.terminate();}}},25_000);
 heartbeat.unref();
 const port=Number(process.env.PORT||8787);
-initDatabase().then(()=>server.listen(port,"0.0.0.0",()=>console.log("MUNYAR WAVE listening on "+port))).catch(e=>{console.error("MUNYAR WAVE database startup failed",e);process.exit(1);});
+initDatabase().then(initAdminAuth).then(()=>server.listen(port,"0.0.0.0",()=>console.log("MUNYAR WAVE listening on "+port))).catch(e=>{console.error("MUNYAR WAVE database startup failed",e);process.exit(1);});
