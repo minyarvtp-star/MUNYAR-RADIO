@@ -104,6 +104,12 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
     instance.on(RoomEvent.ActiveSpeakersChanged, participants => {
       setActiveSpeakers(participants.map(participant => participant.identity));
     });
+    instance.on(RoomEvent.Reconnecting, () => {
+      setStatus("انقطع المسار مؤقتاً — جارٍ إعادة الاتصال");
+    });
+    instance.on(RoomEvent.Reconnected, () => {
+      setStatus("عاد اتصال الراديو");
+    });
     instance.on(RoomEvent.Disconnected, () => {
       setStatus("انقطع اتصال الصوت");
       setSpeaking(false);
