@@ -29,7 +29,7 @@ app.use("/api",(_req,res)=>res.status(404).json({error:"API endpoint not found"}
 // This file runs from dist-server/, so ../dist is the generated browser app.
 const webRoot=resolve(dirname(fileURLToPath(import.meta.url)),"../dist");
 app.use(express.static(webRoot,{index:false,fallthrough:true,etag:true}));
-app.get("/admin",(req,res)=>{res.setHeader("Cache-Control","no-store");res.setHeader("X-Robots-Tag","noindex, nofollow");res.sendFile(resolve(webRoot,"admin.html"),err=>{if(err)res.status(404).send("Admin console is not built.");});});
+app.get("/admin",(_req,res)=>{res.setHeader("Cache-Control","no-store");res.setHeader("X-Robots-Tag","noindex, nofollow");res.sendFile(resolve(webRoot,"admin.html"),err=>{if(err)res.status(404).send("Admin console is not built.");});});
 app.get("/admin/*",(_req,res)=>res.status(404).setHeader("X-Robots-Tag","noindex, nofollow").send("Not found"));
 app.get("*",(req,res,next)=>{
   if(req.path.startsWith("/api/")||req.path==="/signal")return next();
