@@ -102,9 +102,16 @@ export async function authenticate(code:string,token:string){
  return{room,participant};
 }
 
-export async function disconnect(code:string,id:string){
- const room=localRooms.get(code),p=room?.participants.get(id);if(p){p.ws=undefined;p.lastSeen=Date.now();}
+/** Disconnect only the socket that is still the participant's active socket.
+ * A delayed close event from a replaced socket must never tear down a newer connection.
+ */
+export async function disconnect(code:string,id:string,expectedSocket?:WebSocket):Promise<boolean>{
+ const room=localRooms.get(code),p=room?.participants.get(id);
+ if(!p)return false;
+ if(expectedSocket&&p.ws!==expectedSocket)return false;
+ p.ws=undefined;p.lastSeen=Date.now();
  if(!memoryMode)await getPool().query("UPDATE radio.participants SET connected=false,last_seen=now() WHERE room_code=$1 AND id=$2",[code,id]);
+ return true;
 }
 
 export async function releaseRoom(code:string,token:string){
