@@ -1,5 +1,5 @@
 import {afterAll,beforeAll,describe,it,expect} from "vitest";
-import {authenticate,closeDatabase,createRoom,initDatabase,joinRoom,releaseRoom} from "./rooms";
+import {authenticate,closeDatabase,createRoom,disconnect,initDatabase,joinRoom,releaseRoom} from "./rooms";
 beforeAll(async()=>{await initDatabase();});
 afterAll(async()=>{await closeDatabase();});
 describe("two-person radio reservation",()=>{
@@ -14,4 +14,19 @@ describe("two-person radio reservation",()=>{
   finally{await releaseRoom(r.code,r.token);}
  });
  it("rejects unknown code",async()=>{await expect(joinRoom("MR-DOESNOTEXIST")).rejects.toThrow(/غير موجودة/);});
+ it("ignores a delayed close from a replaced websocket",async()=>{
+  const r=await createRoom();
+  try{
+   const auth=await authenticate(r.code,r.token);
+   expect(auth).not.toBeNull();
+   const participant=auth!.participant;
+   const oldSocket={} as any,newSocket={} as any;
+   participant.ws=newSocket;
+   expect(await disconnect(r.code,participant.id,oldSocket)).toBe(false);
+   expect(participant.ws).toBe(newSocket);
+   expect(await disconnect(r.code,participant.id,newSocket)).toBe(true);
+   expect(participant.ws).toBeUndefined();
+  }finally{await releaseRoom(r.code,r.token);}
+ });
+
 });
