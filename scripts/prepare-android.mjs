@@ -30,6 +30,11 @@ if (!updated.includes("RadioForegroundService")) {
 }
 await writeFile(manifestPath, updated, "utf8");
 
+const iconSource = join(root, "android-native/res/drawable/ic_radio_notification.xml");
+const iconTarget = join(root, "android/app/src/main/res/drawable/ic_radio_notification.xml");
+await mkdir(dirname(iconTarget), { recursive: true });
+await copyFile(iconSource, iconTarget);
+
 const sourceRoot = join(root, "android-native/java/com/munyar/radio");
 const targetRoot = join(root, "android/app/src/main/java/com/munyar/radio");
 await mkdir(targetRoot, { recursive: true });
