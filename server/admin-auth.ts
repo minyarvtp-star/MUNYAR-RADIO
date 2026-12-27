@@ -7,7 +7,7 @@ const COOKIE="munyar_admin_session";
 const SESSION_MS=12*60*60*1000;
 const digest=(value:string)=>createHash("sha256").update(value).digest("hex");
 const readCookie=(req:Request)=>{const raw=req.headers.cookie||"";const item=raw.split(";").map(x=>x.trim()).find(x=>x.startsWith(COOKIE+"="));return item?decodeURIComponent(item.slice(COOKIE.length+1)):"";};
-const cookieOptions={httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict" as const,path:"/admin",maxAge:SESSION_MS};
+const cookieOptions={httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict" as const,path:"/",maxAge:SESSION_MS};
 export async function initAdminAuth(){
  const db=databasePool();
  await db.query(`CREATE TABLE IF NOT EXISTS radio.admin_account(
@@ -71,7 +71,7 @@ export async function loginAdmin(req:Request,res:Response){
 export async function logoutAdmin(req:Request,res:Response){
  const token=readCookie(req);
  if(token)await databasePool().query("DELETE FROM radio.admin_sessions WHERE token_hash=$1",[digest(token)]).catch(()=>{});
- res.clearCookie(COOKIE,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/admin"}).status(204).end();
+ res.clearCookie(COOKIE,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"strict",path:"/"}).status(204).end();
 }
 export async function requireAdmin(req:Request,res:Response,next:NextFunction){
  const token=readCookie(req);
