@@ -3,6 +3,7 @@ package com.munyar.radio;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
@@ -36,8 +37,13 @@ public class RadioForegroundService extends Service {
                 intent.getStringExtra(EXTRA_TITLE);
         String text = intent == null ? "جلسة الاتصال قيد الاستعادة" :
                 intent.getStringExtra(EXTRA_TEXT);
+        Intent launchIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        PendingIntent contentIntent = launchIntent == null ? null :
+                PendingIntent.getActivity(this, 0, launchIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(getApplicationInfo().icon)
+                .setSmallIcon(R.drawable.ic_radio_notification)
+                .setContentIntent(contentIntent)
                 .setContentTitle(title == null ? "MUNYAR RADIO" : title)
                 .setContentText(text == null ? "الاتصال اللاسلكي نشط" : text)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
