@@ -21,8 +21,8 @@ export default function App(){
    if(m.type==="auth-ok")setStatus("الراديو جاهز — بانتظار الطرف الآخر");
    if(m.type==="peer-joined"){setPeer(true);setStatus("تم رصد جهاز آخر");if(active.participantId===m.offerer)await makeOffer();}
    if(m.type==="peer-left"){setPeer(false);setPeerTalking(false);pttHeld.current=false;rtcReady.current=false;setRtcConnected(false);stream.current?.getAudioTracks().forEach(t=>t.enabled=false);setTransmitting(false);setStatus("انقطع الطرف الآخر — القناة محفوظة مؤقتاً");}
-   if(m.type==="ptt-busy")setPeerTalking(true);
-   if(m.type==="ptt-available")setPeerTalking(false);
+   if(m.type==="ptt-busy"){setPeerTalking(true);setStatus("الطرف الآخر يتحدث الآن");}
+   if(m.type==="ptt-available"){setPeerTalking(false);setStatus("القناة جاهزة — يمكنك التحدث");}
    if(m.type==="ptt-denied"){pttHeld.current=false;setPeerTalking(true);setStatus("الطرف الآخر يتحدث الآن — انتظر حتى ينتهي");}
    if(m.type==="ptt-granted"){
     if(pttHeld.current&&rtcReady.current&&stream.current){stream.current.getAudioTracks().forEach(t=>t.enabled=true);setTransmitting(true);setStatus("أنت على الهواء");}
