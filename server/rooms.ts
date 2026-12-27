@@ -116,7 +116,7 @@ export async function disconnect(code:string,id:string){
 
 export async function releaseRoom(code:string,token:string){
  const normalized=code.trim().toUpperCase(),tokenHash=hash(token);
- if(memoryMode){const room=testRooms.get(normalized);if(!room)return false;const ok=[...room.participants.values()].some(p=>p.tokenHash===tokenHash);if(!ok)return false;for(const p of room.participants.values())p.ws?.close(1000,"room-closed");testRooms.delete(normalized);return true;}
+ if(memoryMode){const room=testRooms.get(normalized);if(!room)return false;const owner=[...room.participants.values()][0];if(!owner||owner.tokenHash!==tokenHash)return false;for(const p of room.participants.values())p.ws?.close(1000,"room-closed");testRooms.delete(normalized);return true;}
  const client=await getPool().connect();
  try{await client.query("BEGIN");const auth=await client.query("SELECT p.id FROM radio.participants p JOIN radio.rooms r ON r.code=p.room_code WHERE p.room_code=$1 AND p.token_hash=$2 AND (r.owner_id IS NULL OR r.owner_id=p.id) FOR UPDATE OF p",[normalized,tokenHash]);if(!auth.rowCount){await client.query("ROLLBACK");return false;}await client.query("DELETE FROM radio.rooms WHERE code=$1",[normalized]);await client.query("COMMIT");const room=localRooms.get(normalized);for(const p of room?.participants.values()||[])p.ws?.close(1000,"room-closed");localRooms.delete(normalized);return true;}
  catch(e){await client.query("ROLLBACK").catch(()=>{});throw e;}finally{client.release();}
