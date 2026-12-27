@@ -1,4 +1,4 @@
-import {describe,it,expect} from "vitest";
+import {describe,it,expect,vi} from "vitest";
 import {requestPtt,releasePtt} from "./ptt-floor";
 
 describe("exclusive two-person Push-to-Talk floor",()=>{
@@ -26,4 +26,29 @@ describe("exclusive two-person Push-to-Talk floor",()=>{
   expect(requestPtt(room,"bob")).toBe(true);
   expect(room.currentSpeakerId).toBe("bob");
  });
+ it("automatically releases a stuck speaker after the 60-second lease",async()=>{
+  vi.useFakeTimers();
+  try{
+   const room:{currentSpeakerId?:string|null}={};
+   const expired=vi.fn();
+   expect(requestPtt(room,"alice",expired)).toBe(true);
+   await vi.advanceTimersByTimeAsync(60_000);
+   expect(room.currentSpeakerId).toBeNull();
+   expect(expired).toHaveBeenCalledWith("alice");
+   expect(requestPtt(room,"bob")).toBe(true);
+  }finally{vi.useRealTimers();}
+ });
+ it("cancels the lease when the speaker releases early",async()=>{
+  vi.useFakeTimers();
+  try{
+   const room:{currentSpeakerId?:string|null}={};
+   const expired=vi.fn();
+   requestPtt(room,"alice",expired);
+   expect(releasePtt(room,"alice")).toBe(true);
+   await vi.advanceTimersByTimeAsync(60_000);
+   expect(expired).not.toHaveBeenCalled();
+   expect(room.currentSpeakerId).toBeNull();
+  }finally{vi.useRealTimers();}
+ });
+
 });
