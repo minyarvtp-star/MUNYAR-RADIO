@@ -17,7 +17,7 @@ function livekit() {
   return lk ||= new RoomServiceClient(lkUrl(), process.env.LIVEKIT_API_KEY!, process.env.LIVEKIT_API_SECRET!);
 }
 type Guest = { id: string; displayName: string };
-type Room = { id: string; code: string; name: string; description: string; visibility: string; owner_session_id: string; max_participants: number; livekit_room_name: string; current_speaker_session_id?: string | null; talk_expires_at?: string | Date | null; expires_at?: string | Date; status?: string };
+type Room = { id: string; code: string; name: string; description: string; visibility: string; owner_session_id: string; max_participants: number; livekit_room_name: string; current_speaker_session_id?: string | null; talk_expires_at?: string | Date | null; talk_lease_id?: string | null; expires_at?: string | Date; status?: string };
 async function guest(req: Request): Promise<Guest | null> {
   const raw = req.header("x-guest-token") || "";
   if (raw.length < 32 || raw.length > 128 || !hasPersistentDatabase()) return null;
@@ -211,15 +211,24 @@ export function registerGroupRadioRoutes(app: Express) {
     let room: Room | null = null;
     let leaseId: string | null = null;
     let granted = false;
+    let expiredSpeaker: string | null = null;
     try {
       await client.query("BEGIN");
       const found = await client.query("SELECT r.* FROM radio.group_rooms r JOIN radio.group_members m ON m.room_id=r.id AND m.session_id=$2 AND m.status='active' WHERE r.code=$1 AND r.status='active' AND r.expires_at>now() FOR UPDATE OF r", [req.params.code.toUpperCase(),person.id]);
       if (!found.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "الغرفة أو العضوية غير موجودة." }); }
       room = found.rows[0] as Room;
+      if (room.current_speaker_session_id === person.id && room.talk_expires_at && new Date(room.talk_expires_at).getTime() > Date.now()) {
+        await client.query("COMMIT");
+        return res.json({ granted:true,alreadyGranted:true,leaseId:room.talk_lease_id,maxTalkSeconds:TALK_SECONDS });
+      }
       if (room.current_speaker_session_id && room.talk_expires_at && new Date(room.talk_expires_at).getTime() > Date.now()) {
         const pending = await client.query("SELECT id FROM radio.talk_requests WHERE room_id=$1 AND session_id=$2 AND status='pending' LIMIT 1", [room.id,person.id]);
         if (!pending.rowCount) await client.query("INSERT INTO radio.talk_requests(room_id,session_id,status) VALUES($1,$2,'pending')", [room.id,person.id]);
       } else {
+        if (room.current_speaker_session_id) {
+          expiredSpeaker = room.current_speaker_session_id;
+          await client.query("UPDATE radio.talk_requests SET status='expired',finished_at=now() WHERE room_id=$1 AND lease_id=$2 AND status='granted'", [room.id,room.talk_lease_id]);
+        }
         leaseId = randomUUID();
         const expires = new Date(Date.now() + TALK_SECONDS * 1000);
         await client.query("UPDATE radio.group_rooms SET current_speaker_session_id=$2,talk_lease_id=$3,talk_started_at=now(),talk_expires_at=$4 WHERE id=$1", [room.id,person.id,leaseId,expires]);
@@ -227,6 +236,7 @@ export function registerGroupRadioRoutes(app: Express) {
         granted = true;
       }
       await client.query("COMMIT");
+      if (expiredSpeaker) await setPublisher(room.livekit_room_name,expiredSpeaker,false);
       if (granted) {
         await setPublisher(room.livekit_room_name,person.id,true);
         await livekit().updateRoomMetadata(room.livekit_room_name, JSON.stringify({ currentSpeakerId:person.id,talkExpiresAt:new Date(Date.now()+TALK_SECONDS*1000).toISOString(),maxTalkSeconds:TALK_SECONDS }));
