@@ -104,9 +104,17 @@ export async function cleanupGroupRadio() {
   if (!hasPersistentDatabase()) return;
   const db = databasePool();
   const expiredTalks = await db.query("SELECT r.* FROM radio.group_rooms r WHERE r.current_speaker_session_id IS NOT NULL AND r.talk_expires_at<=now()");
-  for (const room of expiredTalks.rows as Room[]) await grantNext(room, room.current_speaker_session_id).catch(error => console.error("talk timeout failed", error));
-  await db.query("UPDATE radio.group_rooms r SET empty_since=COALESCE(empty_since,now()) WHERE status='active' AND NOT EXISTS(SELECT 1 FROM radio.group_members m WHERE m.room_id=r.id AND m.status='active') RETURNING id,livekit_room_name,empty_since,expires_at");
-  await db.query("UPDATE radio.group_rooms r SET empty_since=NULL WHERE empty_since IS NOT NULL AND EXISTS(SELECT 1 FROM radio.group_members m WHERE m.room_id=r.id AND m.status='active')");
+  for (const room of expiredTalks.rows as Room[]) await grantNext(room, room.current_speaker_session_id || null).catch(error => console.error("talk timeout failed", error));
+  if (lkReady()) {
+    const activeRooms = await db.query("SELECT id,livekit_room_name FROM radio.group_rooms WHERE status='active' AND expires_at>now()");
+    for (const row of activeRooms.rows) {
+      try {
+        const participants = await livekit().listParticipants(row.livekit_room_name);
+        if (participants.length === 0) await db.query("UPDATE radio.group_rooms SET empty_since=COALESCE(empty_since,now()) WHERE id=$1", [row.id]);
+        else await db.query("UPDATE radio.group_rooms SET empty_since=NULL WHERE id=$1", [row.id]);
+      } catch (error) { console.warn("could not refresh LiveKit room occupancy", error); }
+    }
+  }
   const toDelete = await db.query("SELECT id,livekit_room_name FROM radio.group_rooms WHERE expires_at<=now() OR empty_since<=now()-interval '90 seconds'");
   for (const row of toDelete.rows) {
     await livekit().deleteRoom(row.livekit_room_name).catch(() => {});
