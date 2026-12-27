@@ -26,8 +26,8 @@ export default function App(){
   ws.current=socket;
   socket.onmessage=async ev=>{
    let m:any;try{m=JSON.parse(ev.data);}catch{return;}
-   if(m.type==="auth-ok")setStatus("الراديو جاهز — بانتظار الطرف الآخر");
-   if(m.type==="peer-joined"){setPeer(true);setStatus("تم رصد جهاز آخر");if(active.participantId===m.offerer)await makeOffer(pc.current?.iceConnectionState==="failed"||pc.current?.iceConnectionState==="disconnected");}
+   if(m.type==="auth-ok"){reconnectAttempts.current=0;setStatus("الراديو جاهز — بانتظار الطرف الآخر");}
+   if(m.type==="peer-joined"){setPeer(true);setStatus("تم رصد جهاز آخر");if(active.participantId===m.offerer)await makeOffer(pc.current?.remoteDescription!==null||pc.current?.iceConnectionState==="failed"||pc.current?.iceConnectionState==="disconnected");}
    if(m.type==="peer-left"){setPeer(false);setPeerTalking(false);pttHeld.current=false;rtcReady.current=false;setRtcConnected(false);stream.current?.getAudioTracks().forEach(t=>t.enabled=false);setTransmitting(false);setStatus("انقطع الطرف الآخر — القناة محفوظة مؤقتاً");}
    if(m.type==="ptt-busy"){setPeerTalking(true);setStatus("الطرف الآخر يتحدث الآن");}
    if(m.type==="ptt-available"){setPeerTalking(false);setStatus("القناة جاهزة — يمكنك التحدث");}
@@ -45,8 +45,8 @@ export default function App(){
      if(data.description.type==="offer"){const answer=await pc.current.createAnswer();await pc.current.setLocalDescription(answer);socket.send(JSON.stringify({type:"signal",data:{description:pc.current.localDescription}}));}
     }else if(data.candidate){if(!pc.current.remoteDescription)pendingIce.current.push(data.candidate);else try{await pc.current.addIceCandidate(data.candidate);}catch(e){console.warn(e);}}
    }
-  }
-  socket.onopen=()=>{reconnectAttempts.current=0;socket.send(JSON.stringify({type:"auth",code:active.code,token:active.token}));setStatus("جارٍ تأمين الاتصال…");};
+  };
+  socket.onopen=()=>{socket.send(JSON.stringify({type:"auth",code:active.code,token:active.token}));setStatus("جارٍ تأمين الاتصال…");};
   socket.onclose=()=>{
    if(ws.current!==socket||intentionalStop.current)return;
    ws.current=null;setStatus("انقطع اتصال الإشارة — جارٍ إعادة الاتصال");
