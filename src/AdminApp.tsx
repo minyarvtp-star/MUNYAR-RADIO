@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from "react";
-import {Activity,AlertCircle,ArrowUpLeft,Clock3,DoorOpen,LogOut,RadioTower,RefreshCw,ShieldCheck,Signal,Users,Wifi} from "lucide-react";
+import {Activity,AlertCircle,ArrowUpLeft,Clock3,DoorOpen,LogOut,RadioTower,RefreshCw,ShieldCheck,Users,Wifi} from "lucide-react";
 
 type Room={code:string;participants:number;connected:number;expiresAt:number};
 type Overview={activeRooms:number;participants:number;connectedParticipants:number;rooms:Room[]};
