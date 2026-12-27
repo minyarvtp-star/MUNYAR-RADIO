@@ -98,15 +98,21 @@ export async function initGroupRadio() {
   await db.query("CREATE INDEX IF NOT EXISTS group_rooms_expiry_idx ON radio.group_rooms(expires_at,empty_since)");
   await db.query("CREATE INDEX IF NOT EXISTS group_members_room_idx ON radio.group_members(room_id,status)");
   await db.query("CREATE INDEX IF NOT EXISTS talk_requests_queue_idx ON radio.talk_requests(room_id,status,created_at)");
-  const timer = setInterval(() => { void cleanupGroupRadio().catch(error => console.error("group cleanup failed", error)); }, 15000);
-  timer.unref();
+  const talkTimer = setInterval(() => { void expireTalkFloors().catch(error => console.error("talk floor timeout failed", error)); }, 1000);
+  const cleanupTimer = setInterval(() => { void cleanupGroupRadio().catch(error => console.error("group cleanup failed", error)); }, 15000);
+  talkTimer.unref();
+  cleanupTimer.unref();
+}
+async function expireTalkFloors() {
+  if (!hasPersistentDatabase()) return;
+  const db = databasePool();
+  const expiredTalks = await db.query("SELECT r.* FROM radio.group_rooms r WHERE r.current_speaker_session_id IS NOT NULL AND r.talk_expires_at<=now()");
+  for (const room of expiredTalks.rows as Room[]) await grantNext(room, room.current_speaker_session_id || null).catch(error => console.error("talk timeout failed", error));
 }
 export async function cleanupGroupRadio() {
   if (!hasPersistentDatabase()) return;
   const db = databasePool();
   await db.query("UPDATE radio.group_members SET status='left' WHERE status='active' AND last_seen<now()-interval '45 seconds'");
-  const expiredTalks = await db.query("SELECT r.* FROM radio.group_rooms r WHERE r.current_speaker_session_id IS NOT NULL AND r.talk_expires_at<=now()");
-  for (const room of expiredTalks.rows as Room[]) await grantNext(room, room.current_speaker_session_id || null).catch(error => console.error("talk timeout failed", error));
   if (lkReady()) {
     const activeRooms = await db.query("SELECT id,livekit_room_name FROM radio.group_rooms WHERE status='active' AND expires_at>now()");
     for (const row of activeRooms.rows) {
