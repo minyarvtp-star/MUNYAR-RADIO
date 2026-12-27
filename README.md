@@ -14,7 +14,7 @@ Mobile-first, private two-person walkie-talkie experience built around Push-to-T
 - One person transmits at a time: hold the Push-to-Talk button to send audio; release it to return to listening.
 - Microphone tracks are disabled by default and are enabled only while the connected user is actively pressing PTT.
 - Random channel codes, hashed access tokens, creator-only channel shutdown, one-hour channel expiry, and disconnected-participant cleanup.
-- WebSocket signaling with authenticated first-message handshake and validated signaling payloads.
+- WebSocket signaling with authenticated first-message handshake, bounded exponential reconnection, validated signaling payloads, and ICE restart after recoverable transport failures.
 - WebRTC peer-to-peer audio with runtime ICE configuration at `/api/ice`.
 - No group rooms, public room directory, voice archive, or audio recording.
 
@@ -50,3 +50,20 @@ Audio is not recorded or stored by this app. WebRTC media uses DTLS-SRTP encrypt
 ## Deployment checks
 
 Run TypeScript checks, automated tests, and the production build before deployment. Test two physical phones on different networks; STUN-only connectivity may not work on restrictive carrier networks without TURN.
+
+
+## Launch hardening
+
+- The browser samples WebRTC `getStats()` locally every three seconds to show estimated round-trip time, inbound audio packet loss, jitter, and a qualitative signal indicator. These diagnostic values are not uploaded or persisted.
+- Signaling WebSocket reconnection uses bounded exponential backoff; failed/disconnected ICE sessions attempt an ICE restart while signaling is available.
+- A minimal PWA service worker caches only the app shell and same-origin static assets. API routes and WebSocket signaling are always network-only and are never cached.
+- GitHub Actions verifies TypeScript, Vitest, and the production build for pull requests and launch branches.
+- `scripts/load/health-smoke.js` is a low-rate k6 health smoke profile. Run it against staging first with `BASE_URL`; it is not a stress/DoS profile.
+
+## Production blockers (must be verified before public launch)
+
+- Configure a production TURN provider by setting `METERED_DOMAIN` and `METERED_TURN_API_KEY`, or the direct `TURN_URLS`, `TURN_USERNAME`, and `TURN_CREDENTIAL` variables. Without TURN, restrictive mobile/carrier NATs may fail.
+- Keep exactly one server instance until the PTT speaker lease is moved to a shared atomic database/Redis lock. The current talk-floor lock is process-local.
+- The current Render service uses the Free plan. Upgrade to an always-on production plan before a public launch.
+- Complete physical-device audio tests across Wi-Fi/mobile data, backgrounding, Bluetooth routing, packet loss, and network changes. Browser CI cannot prove real microphone/audio behavior.
+- Configure external uptime alerting and review privacy/security policy before inviting the public.
