@@ -119,7 +119,10 @@ export async function cleanupGroupRadio() {
   }
   const toDelete = await db.query("SELECT id,livekit_room_name FROM radio.group_rooms WHERE expires_at<=now() OR empty_since<=now()-interval '90 seconds'");
   for (const row of toDelete.rows) {
-    await livekit().deleteRoom(row.livekit_room_name).catch(() => {});
+    if (lkReady()) {
+      try { await livekit().deleteRoom(row.livekit_room_name); }
+      catch (error) { console.warn("LiveKit room deletion will be retried", error); continue; }
+    }
     await db.query("DELETE FROM radio.group_rooms WHERE id=$1", [row.id]);
   }
   await db.query("DELETE FROM radio.guest_sessions WHERE expires_at<=now()");
@@ -178,6 +181,7 @@ export function registerGroupRadioRoutes(app: Express) {
       return res.status(201).json({ room: { id,code,name:parsed.data.name,description:parsed.data.description,visibility:parsed.data.visibility,maxParticipants:parsed.data.maxParticipants,expiresAt:expiresAt.toISOString() }, inviteCode, livekit: { url: lkClientUrl(), token: await participantToken(livekitRoomName,person) } });
     } catch (error) {
       await livekit().deleteRoom(livekitRoomName).catch(() => {});
+      await databasePool().query("DELETE FROM radio.group_rooms WHERE id=$1", [id]).catch(() => {});
       console.error("group room create failed", error);
       return res.status(503).json({ error: "تعذر إنشاء الغرفة الجماعية." });
     }
@@ -362,8 +366,8 @@ export function registerGroupRadioRoutes(app: Express) {
     try {
       const found = await databasePool().query("SELECT id,livekit_room_name FROM radio.group_rooms WHERE code=$1 AND owner_session_id=$2", [req.params.code.toUpperCase(),person.id]);
       if (!found.rowCount) return res.status(404).json({ error: "الغرفة غير موجودة أو لا تملك صلاحية إنهائها." });
+      if (lkReady()) await livekit().deleteRoom(found.rows[0].livekit_room_name).catch(error => console.warn("LiveKit room close deferred", error));
       await databasePool().query("DELETE FROM radio.group_rooms WHERE id=$1", [found.rows[0].id]);
-      await livekit().deleteRoom(found.rows[0].livekit_room_name).catch(() => {});
       return res.json({ closed:true });
     } catch (error) {
       console.error("group room close failed", error);
