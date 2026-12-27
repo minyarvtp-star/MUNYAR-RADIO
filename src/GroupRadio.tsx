@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track } from "livekit-client";
-import { ArrowLeft, RadioTower, Users, LockKeyhole, Globe2, Mic, MicOff, Share2, Copy, LogOut, Power, Hand, Signal, RefreshCw } from "lucide-react";
+import { ArrowLeft, RadioTower, Users, LockKeyhole, Globe2, Mic, Share2, Copy, LogOut, Power, Hand, Signal, RefreshCw } from "lucide-react";
 import "./group-radio.css";
 
 type Guest = { sessionId: string; token: string; displayName: string };
@@ -21,7 +21,6 @@ async function api(path: string, method = "GET", body?: unknown, guestToken?: st
 export default function GroupRadio({ onBack }: { onBack: () => void }) {
   const [guest, setGuest] = useState<Guest | null>(null);
   const [guestLoading, setGuestLoading] = useState(true);
-  const [displayName, setDisplayName] = useState("");
   const [activeRoom, setActiveRoom] = useState<ActiveRoom | null>(null);
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [publicRooms, setPublicRooms] = useState<any[]>([]);
@@ -41,6 +40,7 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
   const queuedRef = useRef(false);
   const speakingRef = useRef(false);
   const lease = useRef<string | null>(null);
+  const releasing = useRef(false);
   const guestRef = useRef<Guest | null>(null);
   const activeRef = useRef<ActiveRoom | null>(null);
 
@@ -180,12 +180,12 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
       }
     };
     void poll();
-    const timer = window.setInterval(() => { void poll(); }, 900);
+    const timer = window.setInterval(() => { void poll(); }, 1500);
     return () => { alive = false; window.clearInterval(timer); };
   }, [activeRoom, guest]);
 
   async function pressTalk() {
-    if (!activeRoom || !guest || busy) return;
+    if (!activeRoom || !guest || busy || held.current) return;
     held.current = true;
     setError("");
     try {
@@ -206,6 +206,8 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
   }
 
   async function releaseTalk() {
+    if (releasing.current) return;
+    releasing.current = true;
     held.current = false;
     const room = activeRef.current;
     const person = guestRef.current;
@@ -221,6 +223,7 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
     } catch { /* connection may have dropped while the finger was released */ }
     lease.current = null;
     setSpeaking(false); setQueued(false);
+    releasing.current = false;
   }
 
   async function leaveRoom() {
@@ -311,10 +314,10 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
 
       <section className="group-speaker-panel">
         <div className="group-speaker-label">المتحدث الحالي</div>
-        <div className="group-speaker-name">{roomState?.members?.find(member=>member.id===roomState.current_speaker_session_id)?.displayName || "القناة مفتوحة للاستماع"}</div>
+        <div className="group-speaker-name">{roomState?.members?.find(member=>member.id===roomState?.current_speaker_session_id)?.displayName || "القناة مفتوحة للاستماع"}</div>
         <div className="group-speaker-state">{roomState?.current_speaker_session_id ? "يتم إرسال الصوت الآن" : "لا يوجد إرسال حالياً"}</div>
         <div className="group-audio-wave">{Array.from({length:22},(_,i)=><i key={i} className={roomState?.current_speaker_session_id?"wave-active":""}/>)}</div>
-        <button className={"group-ptt "+(speaking?"is-speaking":queued?"is-queued":"")} disabled={!liveRoom.current||busy} onPointerDown={e=>{e.preventDefault();void pressTalk();}} onPointerUp={()=>void releaseTalk()} onPointerCancel={()=>void releaseTalk()} onLostPointerCapture={()=>void releaseTalk()} onContextMenu={e=>e.preventDefault()}>
+        <button className={"group-ptt "+(speaking?"is-speaking":queued?"is-queued":"")} disabled={!liveRoom.current||busy} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);void pressTalk();}} onPointerUp={()=>void releaseTalk()} onPointerCancel={()=>void releaseTalk()} onLostPointerCapture={()=>void releaseTalk()} onContextMenu={e=>e.preventDefault()}>
           <span>{speaking?<Mic size={30}/>:queued?<Hand size={30}/>:<Mic size={30}/>}</span>
           <b>{speaking?"أنت على الهواء":queued?"طلبك في الانتظار":"اضغط مطولاً لطلب التحدث"}</b>
           <small>{speaking?"اترك الزر لتحرير التردد":queued?"سيصلك الدور عند توفر الإرسال":"شخص واحد يتحدث في كل مرة"}</small>
