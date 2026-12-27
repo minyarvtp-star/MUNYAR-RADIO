@@ -1,6 +1,6 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,lazy,Suspense} from "react";
 import {Radio,RadioTower,Signal,Mic,MicOff,Headphones,Copy,Power,LockKeyhole,Waves,Volume2,ShieldCheck,Share2,Users,Wifi} from "lucide-react";
-import GroupRadio from "./GroupRadio";
+const GroupRadio = lazy(()=>import("./GroupRadio"));
 type Mode="ptt"|"open";
 async function api(path:string,body?:unknown){const r=await fetch("/api"+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر إتمام العملية");return d;}
 export default function App(){
@@ -25,7 +25,7 @@ export default function App(){
  const transmit=(on:boolean)=>{if(!stream.current||!room)return;const enabled=rtcConnected&&(mode==="open"||on);stream.current.getAudioTracks().forEach(t=>t.enabled=enabled);setTransmitting(mode==="ptt"&&on&&rtcConnected);};
  const copy=async()=>{if(!room)return;const invite=location.origin+"/?join="+encodeURIComponent(room.code);try{await navigator.clipboard.writeText(invite);setStatus("تم نسخ رابط الدعوة");}catch{setStatus("تعذر النسخ — انسخ الرمز يدوياً");}};
  const share=async()=>{if(!room)return;const url=location.origin+"/?join="+encodeURIComponent(room.code);if(navigator.share){try{await navigator.share({title:"دعوة إلى MUNYAR RADIO",text:"انضم إلى موجتي الخاصة",url});}catch{}}else await copy();};
- return screen==="group"?<GroupRadio onBack={()=>setScreen("private")}/>:<main className="app-shell">
+ return screen==="group"?<Suspense fallback={<main className="app-shell"><div className="group-loading">جارٍ تحميل الراديو الجماعي…</div></main>}><GroupRadio onBack={()=>setScreen("private")}/></Suspense>:<main className="app-shell">
   <header className="topbar"><div className="brand"><span className="brand-mark"><RadioTower size={22}/></span><div><b>MUNYAR <i>RADIO</i></b><small>PERSONAL RADIO SYSTEM</small></div></div><div className="topbar-actions"><span className="privacy-pill"><LockKeyhole size={13}/> قناة خاصة</span><button className="group-mode-switch" onClick={()=>setScreen("group")}><Users size={14}/> الغرف الجماعية</button></div></header>
   <section className="intro"><div className="eyebrow"><span className="live-dot"/> نظام اتصال فوري عبر الإنترنت</div><h1>ابقَ على <em>التردد.</em></h1><p>جهازك اللاسلكي الشخصي. أنشئ قناة، شارك رمزها، وتحدث بلمسة واحدة.</p></section>
   <section className="radio-device">
