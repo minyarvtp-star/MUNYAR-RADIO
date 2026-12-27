@@ -17,7 +17,7 @@ function livekit() {
   return lk ||= new RoomServiceClient(lkUrl(), process.env.LIVEKIT_API_KEY!, process.env.LIVEKIT_API_SECRET!);
 }
 type Guest = { id: string; displayName: string };
-type Room = { id: string; code: string; name: string; description: string; visibility: string; owner_session_id: string; max_participants: number; livekit_room_name: string };
+type Room = { id: string; code: string; name: string; description: string; visibility: string; owner_session_id: string; max_participants: number; livekit_room_name: string; current_speaker_session_id?: string | null; talk_expires_at?: string | Date | null; expires_at?: string | Date; status?: string };
 async function guest(req: Request): Promise<Guest | null> {
   const raw = req.header("x-guest-token") || "";
   if (raw.length < 32 || raw.length > 128 || !hasPersistentDatabase()) return null;
@@ -44,10 +44,6 @@ async function setPublisher(roomName: string, identity: string, enabled: boolean
     if (message.includes("participant") && (message.includes("not found") || message.includes("does not exist"))) return;
     throw error;
   }
-}
-async function roomByCode(code: string) {
-  const result = await databasePool().query("SELECT * FROM radio.group_rooms WHERE code=$1 AND status='active' AND expires_at>now()", [code.toUpperCase()]);
-  return result.rowCount ? result.rows[0] as Room : null;
 }
 async function grantNext(room: Room, oldSpeaker: string | null) {
   const db = databasePool();
@@ -109,7 +105,7 @@ export async function cleanupGroupRadio() {
   const db = databasePool();
   const expiredTalks = await db.query("SELECT r.* FROM radio.group_rooms r WHERE r.current_speaker_session_id IS NOT NULL AND r.talk_expires_at<=now()");
   for (const room of expiredTalks.rows as Room[]) await grantNext(room, room.current_speaker_session_id).catch(error => console.error("talk timeout failed", error));
-  const empty = await db.query("UPDATE radio.group_rooms r SET empty_since=COALESCE(empty_since,now()) WHERE status='active' AND NOT EXISTS(SELECT 1 FROM radio.group_members m WHERE m.room_id=r.id AND m.status='active') RETURNING id,livekit_room_name,empty_since,expires_at");
+  await db.query("UPDATE radio.group_rooms r SET empty_since=COALESCE(empty_since,now()) WHERE status='active' AND NOT EXISTS(SELECT 1 FROM radio.group_members m WHERE m.room_id=r.id AND m.status='active') RETURNING id,livekit_room_name,empty_since,expires_at");
   await db.query("UPDATE radio.group_rooms r SET empty_since=NULL WHERE empty_since IS NOT NULL AND EXISTS(SELECT 1 FROM radio.group_members m WHERE m.room_id=r.id AND m.status='active')");
   const toDelete = await db.query("SELECT id,livekit_room_name FROM radio.group_rooms WHERE expires_at<=now() OR empty_since<=now()-interval '90 seconds'");
   for (const row of toDelete.rows) {
@@ -127,7 +123,7 @@ export function registerGroupRadioRoutes(app: Express) {
     const id = randomUUID();
     const secret = token();
     const displayName = parsed.data.displayName || "Radio-" + randomBytes(2).readUInt16BE(0).toString().slice(0, 4);
-    const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     try {
       await databasePool().query("INSERT INTO radio.guest_sessions(id,token_hash,display_name,expires_at) VALUES($1,$2,$3,$4)", [id, hash(secret), displayName, expiresAt]);
       return res.status(201).json({ sessionId: id, token: secret, displayName, expiresAt: expiresAt.toISOString() });
