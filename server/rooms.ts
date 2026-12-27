@@ -106,7 +106,7 @@ export async function authenticate(code:string,token:string){
  * A delayed close event from a replaced socket must never tear down a newer connection.
  */
 export async function disconnect(code:string,id:string,expectedSocket?:WebSocket):Promise<boolean>{
- const room=localRooms.get(code),p=room?.participants.get(id);
+ const room=localRooms.get(code)||testRooms.get(code),p=room?.participants.get(id);
  if(!p)return false;
  if(expectedSocket&&p.ws!==expectedSocket)return false;
  p.ws=undefined;p.lastSeen=Date.now();
