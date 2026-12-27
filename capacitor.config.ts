@@ -4,7 +4,6 @@ const config: CapacitorConfig = {
   appId: "com.munyar.radio",
   appName: "MUNYAR RADIO",
   webDir: "dist",
-  bundledWebRuntime: false,
   android: {
     allowMixedContent: false,
     captureInput: true,
