@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently \"tsx watch server/index.ts\" \"vite --host 0.0.0.0\"",
-    "build": "npm install --include=dev && tsc --noEmit && npm test && vite build && tsup server/index.ts --format esm --platform node --out-dir dist-server --external express,cors,ws,zod,nanoid",
+    "build": "npm install --include=dev && tsc --noEmit && npm test && vite build && tsup server/index.ts --format esm --platform node --out-dir dist-server --external express,cors,ws,zod,nanoid,livekit-server-sdk",
     "start": "node dist-server/index.js",
     "test": "NODE_ENV=test vitest run",
     "typecheck": "tsc --noEmit"
@@ -20,9 +20,11 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "ws": "^8.18.0",
-    "zod": "^3.24.1",
+    "zod": "^4.6.7",
     "pg": "^8.13.1",
-    "express-rate-limit": "^7.5.0"
+    "express-rate-limit": "^7.5.0",
+    "livekit-client": "^2.26.3",
+    "livekit-server-sdk": "^2.21.0"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
@@ -35,8 +37,11 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.7",
-    "vitest": "^2.1.8",
+    "vitest": "^5.1.2",
     "tsup": "^8.3.5",
     "@types/pg": "^8.11.10"
+  },
+  "overrides": {
+    "esbuild": "^0.28.2"
   }
 }

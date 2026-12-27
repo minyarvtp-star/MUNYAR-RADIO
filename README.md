@@ -1,6 +1,6 @@
 # MUNYAR RADIO
 
-Mobile-first private two-person radio voice app. Arabic RTL interface with Push-to-Talk and Open Mic modes.
+Mobile-first radio platform combining private two-person WebRTC channels and temporary public/private group radio rooms (up to 50 participants) with LiveKit and server-controlled Push-to-Talk.
 
 ## Current deployment
 
@@ -60,3 +60,42 @@ Client: http://localhost:5173 — API/WebSocket: http://localhost:8787
 ## Privacy
 
 Audio is not recorded or stored by this app. WebRTC media uses DTLS-SRTP encryption. Audio travels peer-to-peer when the network allows it; TURN may relay encrypted media packets but does not receive the browser's plaintext audio. Signaling metadata (room codes, SDP, and ICE candidates) is handled by the app server. Room codes and hashed access tokens are stored in PostgreSQL under the isolated `radio` schema. Raw participant tokens are held by the active browser session and are never stored in PostgreSQL. Microphone access is requested by the browser when connecting. Room codes and hashed access tokens are stored in PostgreSQL under the isolated `radio` schema. Microphone access is requested by the browser when connecting.
+
+
+## Group Radio (web development branch)
+
+The feat/web-group-radio branch adds the first group-radio implementation alongside the existing private two-person radio:
+
+- Guest sessions with opaque UUID identities and hashed session tokens (24-hour guest sessions).
+- Public room directory and private rooms protected by hashed invitation tokens.
+- Group rooms capped at 50 participants and configured for one speaker at a time.
+- LiveKit audio distribution. Guest tokens start with publishing disabled; the backend grants microphone-only publishing permission to the current speaker.
+- Server-controlled talk floor with a PostgreSQL row lock, FIFO request queue, 60-second speaking lease, release/cancel endpoints, and timeout cleanup. Redis is not required for this first deployment.
+- Temporary rooms expire after 12 hours. Empty LiveKit rooms are detected by the cleanup worker and deleted after a 90-second grace period.
+- No audio recording or chat archive is implemented.
+- Group moderation controls, reconnect UX refinements, and load testing remain follow-up validation items.
+
+### LiveKit environment
+
+The group-radio endpoints return HTTP 503 until all three server-side variables are configured on the database-backed Render web service:
+
+- **LIVEKIT_URL** — LiveKit project URL (either wss://... or https://...).
+- **LIVEKIT_API_KEY** — project API key.
+- **LIVEKIT_API_SECRET** — project API secret.
+
+The API secret must remain in Render environment variables and must never be placed in browser code, GitHub files, or chat messages. The backend normalizes the project URL for the server SDK and returns the WebSocket URL to the browser. LiveKit access tokens are issued by the backend with a 10-minute TTL.
+
+### Group-radio API
+
+- POST /api/guest/session
+- GET /api/group-rooms/public
+- POST /api/group-rooms
+- POST /api/group-rooms/:code/join
+- GET /api/group-rooms/:code/state
+- POST /api/group-rooms/:code/talk/request
+- POST /api/group-rooms/:code/talk/release
+- POST /api/group-rooms/:code/talk/cancel
+- POST /api/group-rooms/:code/leave
+- POST /api/group-rooms/:code/close
+
+Group-room tables are initialized idempotently by the server at startup. The matching SQL migration is in sql/group-radio.sql.
