@@ -1,4 +1,4 @@
-# MUNYAR RADIO
+# MUNYAR WAVE
 
 Mobile-first, private two-person walkie-talkie experience built around Push-to-Talk.
 
@@ -67,3 +67,15 @@ Run TypeScript checks, automated tests, and the production build before deployme
 - The current Render service uses the Free plan. Upgrade to an always-on production plan before a public launch.
 - Complete physical-device audio tests across Wi-Fi/mobile data, backgrounding, Bluetooth routing, packet loss, and network changes. Browser CI cannot prove real microphone/audio behavior.
 - Configure external uptime alerting and review privacy/security policy before inviting the public.
+
+
+## Admin operations
+
+- Set a unique secret of at least 24 characters as `ADMIN_ACCESS_KEY` in the Render environment before enabling the admin overview.
+- The protected `GET /api/admin/overview` endpoint returns aggregate active-room and connected-participant counts plus temporary room codes and expiry times. Requests are rate-limited and compared using a constant-time secret comparison.
+- The current admin view does not expose raw IP addresses, geolocation, network identifiers, or message/audio content. It does not support listening to or recording conversations.
+- The admin secret is not committed to source control. Do not paste it into chat or public issues.
+
+## Brand and navigation
+
+The current interface brand is MUNYAR WAVE. Main sections: Radio, Channels, About, Policies, and Admin. Legal copy is an initial operational draft and requires review with the service owner's actual legal identity and contact details before public launch.
