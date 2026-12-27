@@ -41,6 +41,7 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
   const speakingRef = useRef(false);
   const lease = useRef<string | null>(null);
   const releasing = useRef(false);
+  const requestInFlight = useRef<Promise<void> | null>(null);
   const guestRef = useRef<Guest | null>(null);
   const activeRef = useRef<ActiveRoom | null>(null);
 
@@ -188,27 +189,32 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
     if (!activeRoom || !guest || busy || held.current) return;
     held.current = true;
     setError("");
-    try {
-      const data = await api("/group-rooms/" + activeRoom.code + "/talk/request", "POST", {}, guest.token);
-      if (data.granted) {
-        lease.current = data.leaseId;
-        if (held.current) {
-          await liveRoom.current?.localParticipant.setMicrophoneEnabled(true);
-          setSpeaking(true); setQueued(false); setStatus("أنت على الهواء");
+    const pending = (async () => {
+      try {
+        const data = await api("/group-rooms/" + activeRoom.code + "/talk/request", "POST", {}, guest.token);
+        if (data.granted) {
+          lease.current = data.leaseId;
+          if (held.current) {
+            await liveRoom.current?.localParticipant.setMicrophoneEnabled(true);
+            setSpeaking(true); setQueued(false); setStatus("أنت على الهواء");
+          } else {
+            await api("/group-rooms/" + activeRoom.code + "/talk/release", "POST", { leaseId:data.leaseId }, guest.token);
+          }
         } else {
-          await api("/group-rooms/" + activeRoom.code + "/talk/release", "POST", { leaseId:data.leaseId }, guest.token);
+          setQueued(true);
+          setStatus("طلبك في قائمة انتظار التحدث");
         }
-      } else {
-        setQueued(true);
-        setStatus("طلبك في قائمة انتظار التحدث");
-      }
-    } catch (e) { held.current = false; setError(e instanceof Error ? e.message : "تعذر طلب التحدث."); }
+      } catch (e) { held.current = false; setError(e instanceof Error ? e.message : "تعذر طلب التحدث."); }
+    })();
+    requestInFlight.current = pending;
+    try { await pending; } finally { if (requestInFlight.current === pending) requestInFlight.current = null; }
   }
 
   async function releaseTalk() {
     if (releasing.current) return;
     releasing.current = true;
     held.current = false;
+    if (requestInFlight.current) await requestInFlight.current.catch(() => {});
     const room = activeRef.current;
     const person = guestRef.current;
     if (!room || !person) { releasing.current = false; return; }
@@ -272,7 +278,7 @@ export default function GroupRadio({ onBack }: { onBack: () => void }) {
     <header className="group-header">
       <button className="group-back" onClick={onBack}><ArrowLeft size={18}/> العودة للراديو الخاص</button>
       <div className="group-brand"><span><RadioTower size={22}/></span><div><b>MUNYAR <i>RADIO</i></b><small>GROUP FREQUENCY</small></div></div>
-      <div className="guest-label"><span className="guest-dot"/>{guest?.displayName || displayName || "ضيف"}</div>
+      <div className="guest-label"><span className="guest-dot"/>{guest?.displayName || "ضيف"}</div>
     </header>
 
     {!activeRoom ? <>
