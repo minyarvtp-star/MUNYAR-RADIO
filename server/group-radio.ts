@@ -221,6 +221,11 @@ export function registerGroupRadioRoutes(app: Express) {
     const person = await guest(req);
     if (!person) return res.status(401).json({ error: "جلسة الضيف غير صالحة أو انتهت." });
     if (!requireLiveKit(res)) return;
+    const prior = await databasePool().query("SELECT r.* FROM radio.group_rooms r JOIN radio.group_members m ON m.room_id=r.id AND m.session_id=$2 AND m.status='active' WHERE r.code=$1 AND r.status='active'", [req.params.code.toUpperCase(),person.id]);
+    if (prior.rowCount && prior.rows[0].current_speaker_session_id &&
+        (!prior.rows[0].talk_expires_at || new Date(prior.rows[0].talk_expires_at).getTime() <= Date.now())) {
+      await grantNext(prior.rows[0] as Room, prior.rows[0].current_speaker_session_id);
+    }
     const client = await databasePool().connect();
     let room: Room | null = null;
     let leaseId: string | null = null;
