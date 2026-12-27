@@ -14,7 +14,7 @@ Mobile-first, private two-person walkie-talkie experience built around Push-to-T
 - One person transmits at a time: hold the Push-to-Talk button to send audio; release it to return to listening.
 - Microphone tracks are disabled by default and are enabled only while the connected user is actively pressing PTT.
 - Random channel codes, hashed access tokens, creator-only channel shutdown, one-hour channel expiry, and disconnected-participant cleanup.
-- WebSocket signaling with authenticated first-message handshake and validated signaling payloads.
+- WebSocket signaling with authenticated first-message handshake, bounded exponential reconnection, validated signaling payloads, and ICE restart after recoverable transport failures.
 - WebRTC peer-to-peer audio with runtime ICE configuration at `/api/ice`.
 - No group rooms, public room directory, voice archive, or audio recording.
 
@@ -55,6 +55,7 @@ Run TypeScript checks, automated tests, and the production build before deployme
 ## Launch hardening
 
 - The browser samples WebRTC `getStats()` locally every three seconds to show estimated round-trip time, inbound audio packet loss, jitter, and a qualitative signal indicator. These diagnostic values are not uploaded or persisted.
+- Signaling WebSocket reconnection uses bounded exponential backoff; failed/disconnected ICE sessions attempt an ICE restart while signaling is available.
 - A minimal PWA service worker caches only the app shell and same-origin static assets. API routes and WebSocket signaling are always network-only and are never cached.
 - GitHub Actions verifies TypeScript, Vitest, and the production build for pull requests and launch branches.
 - `scripts/load/health-smoke.js` is a low-rate k6 health smoke profile. Run it against staging first with `BASE_URL`; it is not a stress/DoS profile.
