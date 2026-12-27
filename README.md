@@ -15,7 +15,7 @@ Mobile-first private two-person radio voice app. Arabic RTL interface with Push-
 - PostgreSQL-backed room reservations with transaction locking; no more than two participants can reserve a wave, including simultaneous join attempts.
 - Random wave codes and SHA-256 hashes of participant access tokens.
 - Creator-only shutdown for newly created rooms; legacy rooms remain compatible during their one-hour expiry window.
-- Room expiration and disconnected-participant grace cleanup.
+- Seven-day room lifetime with participant reservations retained for authenticated session recovery.
 - WebSocket signaling and WebRTC peer-to-peer audio.
 - Push-to-Talk and Open Mic controls.
 - API rate limiting, strict WebSocket Origin allowlisting, per-IP connection throttling, and a five-second first-message authentication handshake (room tokens are no longer placed in WebSocket URLs).
@@ -69,4 +69,4 @@ Client: http://localhost:5173 — API/WebSocket: http://localhost:8787
 
 ## Privacy
 
-Audio is not recorded or stored by this app. WebRTC media uses DTLS-SRTP encryption. Audio travels peer-to-peer when the network allows it; TURN may relay encrypted media packets but does not receive the browser's plaintext audio. Signaling metadata (room codes, SDP, and ICE candidates) is handled by the app server. Room codes and hashed access tokens are stored in PostgreSQL under the isolated `radio` schema. Raw participant tokens are held by the active browser session and are never stored in PostgreSQL. Microphone access is requested by the browser when connecting. Room codes and hashed access tokens are stored in PostgreSQL under the isolated `radio` schema. Microphone access is requested by the browser when connecting.
+Audio is not recorded or stored by this app. WebRTC media uses DTLS-SRTP encryption. Audio travels peer-to-peer when the network allows it; TURN may relay encrypted media packets but does not receive the browser's plaintext audio. Signaling metadata (room codes, SDP, and ICE candidates) is handled by the app server. Room codes and hashed access tokens are stored in PostgreSQL under the isolated `radio` schema. Raw participant tokens are stored locally on the device for session recovery and are never stored in PostgreSQL; the server stores only SHA-256 token hashes. On shared devices, users should explicitly end the room when finished. Microphone access is requested by the browser when connecting. Room codes and hashed access tokens are stored in PostgreSQL under the isolated `radio` schema. Microphone access is requested by the browser when connecting.
