@@ -1,5 +1,5 @@
 import { AccessToken, RoomServiceClient, TrackSource } from "livekit-server-sdk";
-import { authenticate } from "./rooms";
+import { authenticate, disconnect } from "./rooms";
 
 const livekitHost = () => (process.env.LIVEKIT_URL || "")
   .trim()
@@ -41,7 +41,10 @@ export async function issuePrivateLiveKitToken(code: string, rawRoomToken: strin
     canSubscribe: true,
     canPublishData: false
   });
-  return { url: livekitClientUrl(), token: await access.toJwt() };
+  const jwt = await access.toJwt();
+  // Token issuance is a read-only authorization step; the signaling socket owns room presence.
+  await disconnect(code, auth.participant.id);
+  return { url: livekitClientUrl(), token: jwt };
 }
 
 export async function setPrivateLiveKitPublisher(roomName: string, identity: string, enabled: boolean) {
