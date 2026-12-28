@@ -102,7 +102,7 @@ export default function App(){
     <strong>CH <em>{room?room.code:"F1"}</em></strong>
     <div className="lcd-foot"><span>RANGE: 500m</span><span className={"signal-bars "+(rtcConnected?"signal-active":"")} aria-label={rtcConnected?"الرابط الصوتي متصل":"لا يوجد اتصال صوتي"} title={networkStats?JSON.stringify(networkStats):"بانتظار قياس جودة الاتصال"}><i/><i/><i/><i/></span></div>
    </div>
-   <div className="frequency-dial" aria-hidden="true"><div className="dial-face"><span className="dial-pointer"/></div></div>
+   
    <div className="speaker-row"><div className="speaker-grill" aria-label="شبكة مكبر الصوت">{Array.from({length:5},(_,i)=><span key={i}/>)}</div><div className="volume-control"><button type="button" onClick={()=>setMuted(v=>!v)} aria-label={muted?"إلغاء كتم صوت الاستقبال":"كتم صوت الاستقبال"}>{muted?<VolumeX size={16}/>:<Volume2 size={16}/>}</button><input id="radio-volume" aria-label="مستوى صوت الاستقبال" type="range" min="0" max="1" step="0.05" value={volume} onChange={e=>setVolume(Number(e.target.value))}/><small>VOL</small></div></div>
    <div className="device-divider"/>
    <div className="onair-line"><span className={transmitting?"onair-active":""}/><b>{transmitting?"ON AIR — أنت تتحدث":peerTalking?"ON AIR — الطرف الآخر يتحدث":rtcConnected?"القناة متصلة وجاهزة":"وضع الاستعداد"}</b><small><Users size={13}/> {room?(peer?"2 / 2":"1 / 2"):"0 / 2"}</small></div>
