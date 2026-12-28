@@ -1,1 +1,22 @@
-{"name":"MUNYAR WAVE","short_name":"MUNYAR WAVE","start_url":"/","scope":"/","display":"standalone","background_color":"#07111d","theme_color":"#07111d","lang":"ar","dir":"rtl","icons":[{"src":"/radio-icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+  "id": "/",
+  "name": "MUNYAR RADIO",
+  "short_name": "MUNYAR",
+  "description": "جهاز اتصال لاسلكي رقمي خاص بنظام اضغط مطولاً للتحدث",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#090909",
+  "theme_color": "#090909",
+  "categories": ["communication", "utilities"],
+  "icons": [
+    {"src": "/radio-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ],
+  "shortcuts": [
+    {"name": "القنوات", "short_name": "القنوات", "url": "/#channels", "icons": [{"src": "/radio-icon.svg", "sizes": "any", "type": "image/svg+xml"}]}
+  ]
+}
