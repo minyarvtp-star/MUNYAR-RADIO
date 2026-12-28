@@ -16,6 +16,7 @@ let pool:Pool|undefined;
 const getPool=()=>{if(!pool)throw new Error("DATABASE_URL غير مضبوط");return pool;};
 export const databasePool=()=>getPool();
 export const hasPersistentDatabase=()=>!memoryMode;
+export async function checkDatabaseHealth(){if(memoryMode)return {ok:false,mode:"ephemeral" as const};await getPool().query("SELECT 1");return {ok:true,mode:"postgres" as const};}
 const tokenFor=()=>randomBytes(32).toString("base64url");
 const newParticipant=(id:string,token:string):Participant=>({id,tokenHash:hash(token),lastSeen:Date.now()});
 
