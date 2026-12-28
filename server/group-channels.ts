@@ -145,6 +145,7 @@ export async function acquireGroupPtt(channelId: string, memberId: string, membe
   const db = database();
   const client = await db.connect();
   let roomName = "";
+  let previousSpeakerId: string | null = null;
   try {
     await client.query("BEGIN");
     const channel = await client.query(
@@ -159,6 +160,7 @@ export async function acquireGroupPtt(channelId: string, memberId: string, membe
     if (current.speaker_id && current.speaker_id !== memberId && current.lease_until && new Date(current.lease_until).getTime() > Date.now()) {
       throw new Error("هناك مستخدم آخر يتحدث حالياً");
     }
+    previousSpeakerId = current.speaker_id && current.speaker_id !== memberId ? current.speaker_id : null;
     await client.query("UPDATE radio.ptt_floor SET speaker_id=$2,lease_until=now()+($3 * interval '1 second') WHERE channel_id=$1",[channelId,memberId,PTT_LEASE_SECONDS]);
     await client.query("UPDATE radio.channel_members SET last_seen=now() WHERE channel_id=$1 AND id=$2",[channelId,memberId]);
     await client.query("COMMIT");
@@ -169,12 +171,41 @@ export async function acquireGroupPtt(channelId: string, memberId: string, membe
     client.release();
   }
   try {
+    if (previousSpeakerId) await livekit().updateParticipant(roomName,previousSpeakerId,{permission:{canPublish:false,canPublishSources:[TrackSource.MICROPHONE],canSubscribe:true,canPublishData:false}}).catch(() => {});
     await livekit().updateParticipant(roomName,memberId,{permission:{canPublish:true,canPublishSources:[TrackSource.MICROPHONE],canSubscribe:true,canPublishData:false}});
   } catch (error) {
     await releaseGroupPtt(channelId,memberId,memberToken).catch(() => {});
     throw error;
   }
   return { granted: true, leaseSeconds: PTT_LEASE_SECONDS };
+}
+
+export async function renewGroupPtt(channelId: string, memberId: string, memberToken: string) {
+  const result = await database().query(
+    `UPDATE radio.ptt_floor f SET lease_until=now()+($4 * interval '1 second')
+     FROM radio.channel_members m, radio.channels c
+     WHERE f.channel_id=$1 AND f.speaker_id=$2 AND m.channel_id=$1 AND m.id=$2
+       AND m.token_hash=$3 AND c.id=$1 AND c.expires_at>now()
+     RETURNING f.lease_until`,
+    [channelId,memberId,hash(memberToken),PTT_LEASE_SECONDS]
+  );
+  if (!result.rowCount) throw new Error("انتهت صلاحية الإرسال أو لم تعد تملك الدور");
+  return { renewed: true, leaseSeconds: PTT_LEASE_SECONDS };
+}
+
+export async function expireGroupPttLeases() {
+  if (!hasPersistentDatabase()) return;
+  const db = database();
+  const expired = await db.query(
+    "UPDATE radio.ptt_floor SET speaker_id=NULL,lease_until=NULL WHERE speaker_id IS NOT NULL AND lease_until<=now() RETURNING channel_id,speaker_id"
+  );
+  if (!expired.rowCount) return;
+  for (const row of expired.rows) {
+    const channel = await db.query("SELECT livekit_room FROM radio.channels WHERE id=$1",[row.channel_id]);
+    if (channel.rowCount) {
+      await livekit().updateParticipant(channel.rows[0].livekit_room,row.speaker_id,{permission:{canPublish:false,canPublishSources:[TrackSource.MICROPHONE],canSubscribe:true,canPublishData:false}}).catch(() => {});
+    }
+  }
 }
 
 export async function releaseGroupPtt(channelId: string, memberId: string, memberToken: string) {
