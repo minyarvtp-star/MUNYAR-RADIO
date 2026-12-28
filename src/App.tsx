@@ -70,8 +70,7 @@ export default function App(){
   instance.on(RoomEvent.Disconnected,()=>{rtcReady.current=false;setRtcConnected(false);setTransmitting(false);setStatus("انقطع اتصال الصوت");});
   liveRoom.current=instance;await instance.connect(liveData.url,liveData.token);await instance.localParticipant.setMicrophoneEnabled(false);rtcReady.current=true;setRtcConnected(true);
  const openSignal=(active:{code:string;participantId:string;token:string})=>{
-  const protocol=location.protocol==="https:"?"wss":"ws";
-  const signalUrl=new URL("/signal",API_BASE_URL||location.origin);signalUrl.protocol=protocol==="https"?"wss:":"ws:";const socket=new WebSocket(signalUrl.toString());
+  const signalUrl=new URL("/signal",API_BASE_URL||location.origin);signalUrl.protocol=location.protocol==="https:"?"wss:":"ws:";const socket=new WebSocket(signalUrl.toString());
   ws.current=socket;
   socket.onmessage=async ev=>{
    let m:any;try{m=JSON.parse(ev.data);}catch{return;}
