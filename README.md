@@ -1,4 +1,4 @@
-# MUNYAR WAVE
+# MUNYAR RADIO
 
 Mobile-first, private two-person walkie-talkie experience built around Push-to-Talk.
 
@@ -78,4 +78,14 @@ Run TypeScript checks, automated tests, and the production build before deployme
 
 ## Brand and navigation
 
-The current interface brand is MUNYAR WAVE. Main sections: Radio, Channels, About, Policies, and Admin. Legal copy is an initial operational draft and requires review with the service owner's actual legal identity and contact details before public launch.
+The current interface brand is MUNYAR RADIO. Main sections: Radio, Channels, About, Policies, and Admin. Legal copy is an initial operational draft and requires review with the service owner's actual legal identity and contact details before public launch.
+
+
+## Operational readiness notes
+
+- `GET /api/health` now checks PostgreSQL connectivity and returns HTTP 503 when persistent storage is unavailable; local in-memory development is explicitly reported as ephemeral.
+- The Node service handles SIGTERM/SIGINT with a graceful HTTP/WebSocket shutdown window.
+- The service remains intentionally single-instance: room WebSocket membership and the PTT lease are process-local. Do not scale horizontally until room state, speaker-floor arbitration, and cross-instance signaling are moved to shared infrastructure and covered by integration tests.
+- TURN configuration is optional in development but should be configured and verified with two physical devices on independent mobile/Wi-Fi networks before public launch.
+- PWA offline support is limited to the static shell. Live radio, room creation, signaling, and audio require an active network connection.
+- No user audio, transcripts, location, or diagnostic metrics are persisted by the application.
