@@ -45,12 +45,18 @@ export async function issuePrivateLiveKitToken(code: string, rawRoomToken: strin
 }
 
 export async function setPrivateLiveKitPublisher(roomName: string, identity: string, enabled: boolean) {
-  await service().updateParticipant(roomName, identity, {
-    permission: {
-      canPublish: enabled,
-      canPublishSources: [TrackSource.MICROPHONE],
-      canSubscribe: true,
-      canPublishData: false
-    }
-  });
+  try {
+    await service().updateParticipant(roomName, identity, {
+      permission: {
+        canPublish: enabled,
+        canPublishSources: [TrackSource.MICROPHONE],
+        canSubscribe: true,
+        canPublishData: false
+      }
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message.toLowerCase() : "";
+    if (message.includes("participant") && (message.includes("not found") || message.includes("does not exist"))) return;
+    throw error;
+  }
 }
