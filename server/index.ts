@@ -10,6 +10,7 @@ import {authenticate,checkDatabaseHealth,createRoom,disconnect,getAdminSnapshot,
 import {requestPtt,releasePtt} from "./ptt-floor";
 import {issuePrivateLiveKitToken,isPrivateLiveKitConfigured,setPrivateLiveKitPublisher} from "./private-livekit";
 import {adminSession,initAdminAuth,loginAdmin,logoutAdmin,requireAdmin,setupAdmin,setupStatus} from "./admin-auth";
+import {expireGroupChannels,initGroupChannels,createGroupChannel,listPublicChannels,joinGroupChannel,issueGroupLiveKitToken,acquireGroupPtt,releaseGroupPtt,leaveGroupChannel} from "./group-channels";
 const app=express();app.disable("x-powered-by");app.set("trust proxy",1);
 const allowed=(process.env.APP_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);
 app.use(cors({origin:(origin,cb)=>{if(!origin||allowed.includes(origin))return cb(null,true);return cb(new Error("Origin not allowed"));}}));
@@ -19,6 +20,16 @@ app.use((_req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.
 app.use("/api/rooms",rateLimit({windowMs:60_000,max:20,standardHeaders:true,legacyHeaders:false}));
 app.use("/api/ice",rateLimit({windowMs:60_000,max:30,standardHeaders:true,legacyHeaders:false}));
 app.use("/api/admin",rateLimit({windowMs:60_000,max:8,standardHeaders:true,legacyHeaders:false}));
+app.use("/api/channels",rateLimit({windowMs:60_000,max:40,standardHeaders:true,legacyHeaders:false}));
+app.get("/api/channels",async(_req,res)=>{try{return res.json({channels:await listPublicChannels()});}catch(e){console.error("channel directory failed",e);return res.status(503).json({error:"تعذر تحميل الموجات حالياً"});}});
+app.post("/api/channels",async(req,res)=>{const v=z.object({name:z.string().trim().min(2).max(48).optional(),visibility:z.enum(["public","private"])}).safeParse(req.body);if(!v.success)return res.status(400).json({error:"بيانات الموجة غير صالحة"});try{return res.status(201).json(await createGroupChannel(v.data));}catch(e){console.error("group channel creation failed",e);return res.status(503).json({error:e instanceof Error?e.message:"تعذر إنشاء الموجة"});}});
+app.post("/api/channels/join",async(req,res)=>{const v=z.object({channelId:z.string().min(5).max(32).optional(),inviteCode:z.string().min(6).max(24).optional()}).refine(x=>Boolean(x.channelId)||Boolean(x.inviteCode)).safeParse(req.body);if(!v.success)return res.status(400).json({error:"رمز الموجة غير صالح"});try{return res.json(await joinGroupChannel(v.data));}catch(e){return res.status(409).json({error:e instanceof Error?e.message:"تعذر الانضمام إلى الموجة"});}});
+const memberCredentials=(req:any)=>({memberId:req.header("x-member-id")||"",memberToken:req.header("x-member-token")||""});
+app.post("/api/channels/:id/livekit-token",async(req,res)=>{const {memberId,memberToken}=memberCredentials(req);if(!memberId||memberToken.length<32)return res.status(401).json({error:"بيانات العضوية غير صالحة"});try{return res.setHeader("Cache-Control","no-store").json(await issueGroupLiveKitToken(req.params.id,memberId,memberToken));}catch(e){return res.status(401).json({error:e instanceof Error?e.message:"تعذر إصدار رمز الصوت"});}});
+app.post("/api/channels/:id/ptt/acquire",async(req,res)=>{const {memberId,memberToken}=memberCredentials(req);if(!memberId||memberToken.length<32)return res.status(401).json({error:"بيانات العضوية غير صالحة"});try{return res.json(await acquireGroupPtt(req.params.id,memberId,memberToken));}catch(e){return res.status(409).json({error:e instanceof Error?e.message:"تعذر حجز حق الإرسال"});}});
+app.post("/api/channels/:id/ptt/release",async(req,res)=>{const {memberId,memberToken}=memberCredentials(req);if(!memberId||memberToken.length<32)return res.status(401).json({error:"بيانات العضوية غير صالحة"});try{return res.json(await releaseGroupPtt(req.params.id,memberId,memberToken));}catch(e){return res.status(409).json({error:e instanceof Error?e.message:"تعذر تحرير حق الإرسال"});}});
+app.delete("/api/channels/:id/membership",async(req,res)=>{const {memberId,memberToken}=memberCredentials(req);if(!memberId||memberToken.length<32)return res.status(401).json({error:"بيانات العضوية غير صالحة"});try{if(!await leaveGroupChannel(req.params.id,memberId,memberToken))return res.status(404).json({error:"العضوية غير موجودة"});return res.status(204).end();}catch(e){return res.status(503).json({error:"تعذر مغادرة الموجة"});}});
+
 app.get("/api/health",async(_req,res)=>{try{const database=await checkDatabaseHealth();if(!database.ok)return res.status(503).json({ok:false,service:"munyar-radio",storage:database.mode,mode:"two-person-push-to-talk",voiceTransport:isPrivateLiveKitConfigured()?"livekit":"unavailable"});return res.json({ok:true,service:"munyar-radio",storage:database.mode,mode:"two-person-push-to-talk",voiceTransport:isPrivateLiveKitConfigured()?"livekit":"unavailable"});}catch(error){console.error("health database check failed",error);return res.status(503).json({ok:false,service:"munyar-radio",storage:"unavailable",mode:"two-person-push-to-talk",voiceTransport:isPrivateLiveKitConfigured()?"livekit":"unavailable"});}});
 app.get("/api/admin/setup-status",setupStatus);
 app.post("/api/admin/setup",setupAdmin);
@@ -104,4 +115,4 @@ wss.on("connection",(ws:WebSocket)=>{
 const heartbeat=setInterval(()=>{for(const client of wss.clients){const socket=client as WebSocket & {isAlive?:boolean};if(socket.isAlive===false){socket.terminate();continue;}socket.isAlive=false;try{socket.ping();}catch{socket.terminate();}}},25_000);
 heartbeat.unref();
 const port=Number(process.env.PORT||8787);
-initDatabase().then(initAdminAuth).then(()=>server.listen(port,"0.0.0.0",()=>console.log("MUNYAR RADIO listening on "+port))).catch(e=>{console.error("MUNYAR RADIO database startup failed",e);process.exit(1);});
+initDatabase().then(initGroupChannels).then(initAdminAuth).then(()=>{const groupCleanup=setInterval(()=>{void expireGroupChannels().catch(e=>console.error("group channel cleanup failed",e));},30_000);groupCleanup.unref();server.listen(port,"0.0.0.0",()=>console.log("MUNYAR RADIO listening on "+port));}).catch(e=>{console.error("MUNYAR RADIO database startup failed",e);process.exit(1);});
