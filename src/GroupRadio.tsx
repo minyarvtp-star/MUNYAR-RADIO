@@ -103,11 +103,11 @@ export default function GroupRadio(){
     held.current=true;setStatus("جارٍ حجز حق الإرسال…");
     try{
       await request("/channels/"+encodeURIComponent(current.id)+"/ptt/acquire",{method:"POST"},current);
-      if(!held.current)return;
+      if(!held.current){await request("/channels/"+encodeURIComponent(current.id)+"/ptt/release",{method:"POST"},current).catch(()=>{});return;}
       await roomRef.current.localParticipant.setMicrophoneEnabled(true);
-      setTransmitting(true);setStatus("أنت على الهواء — اضغط مطولاً للتحدث");
+      setTransmitting(true);setSpeakerBusy(false);setStatus("أنت على الهواء — اضغط مطولاً للتحدث");
       renewTimer.current=window.setInterval(()=>{void request("/channels/"+encodeURIComponent(current.id)+"/ptt/renew",{method:"POST"},current).catch(async()=>{await release();setStatus("انتهت مهلة الإرسال");});},20000);
-    }catch(e){held.current=false;setTransmitting(false);setSpeakerBusy(true);setStatus(e instanceof Error?e.message:"الموجة مشغولة حالياً");}
+    }catch(e){await release();setTransmitting(false);setSpeakerBusy(true);setStatus(e instanceof Error?e.message:"الموجة مشغولة حالياً");}
   };
 
   useEffect(()=>{void refresh();const timer=window.setInterval(()=>{void refresh();},8000);return()=>window.clearInterval(timer);},[refresh]);
