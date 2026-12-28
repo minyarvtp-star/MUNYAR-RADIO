@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, LockKeyhole, Mic, MicOff, Plus, RadioTower, RefreshCw, Users, Volume2, Waves, X } from "lucide-react";
 import { Room, RoomEvent, Track } from "livekit-client";
+import "./group-radio.css";
 
 type Channel = { id:string; name:string; participants:number; maxParticipants:number; busy:boolean; expiresAt:string };
 type Membership = { id:string; name:string; visibility:"public"|"private"; memberId:string; memberToken:string; maxParticipants:number; expiresAt:string; inviteCode?:string|null };
@@ -113,7 +114,7 @@ export default function GroupRadio(){
   useEffect(()=>()=>{if(heartbeatTimer.current!==null)window.clearInterval(heartbeatTimer.current);if(renewTimer.current!==null)window.clearInterval(renewTimer.current);void roomRef.current?.localParticipant.setMicrophoneEnabled(false).catch(()=>{});void roomRef.current?.disconnect();},[]);
   useEffect(()=>{const onHide=()=>{if(document.visibilityState!=="visible"&&held.current)void release();};document.addEventListener("visibilitychange",onHide);window.addEventListener("blur",onHide);return()=>{document.removeEventListener("visibilitychange",onHide);window.removeEventListener("blur",onHide);};},[release]);
 
-  return <main className="group-radio">
+  return <div className="group-radio">
     <header className="group-header"><div className="group-brand"><span><RadioTower size={22}/></span><div><b>MUNYAR <i>RADIO</i></b><small>GROUP FREQUENCIES</small></div></div><button className="group-refresh" onClick={()=>void refresh()} aria-label="تحديث الموجات"><RefreshCw size={17}/></button></header>
     {!membership?<><section className="group-hero"><span><span className="group-live-dot"/> شبكة الموجات الرقمية</span><h1>اختر موجتك،<em> وابقَ على الاتصال.</em></h1><p>استمع إلى المشاركين واضغط مطولاً للتحدث. متحدث واحد فقط في كل موجة.</p></section>
       <section className="group-actions"><button onClick={()=>setShowCreate(true)} disabled={busy}><Plus size={18}/> إنشاء موجة</button><div className="group-private-join"><input value={invite} onChange={e=>setInvite(e.target.value.toUpperCase())} placeholder="رمز الموجة الخاصة" maxLength={24}/><button disabled={busy||invite.trim().length<6} onClick={()=>void join(undefined,invite.trim())}>انضمام</button></div></section>
@@ -133,5 +134,5 @@ export default function GroupRadio(){
     {error&&<div className="group-error" role="alert">{error}<button onClick={()=>setError("")}>إغلاق</button></div>}
     <div className="group-audio-host" ref={audioRef} aria-hidden="true"/>
     <footer className="group-footer"><span><MicOff size={13}/> الميكروفون مغلق افتراضياً</span><span><Volume2 size={13}/> صوت مباشر عبر LiveKit</span></footer>
-  </main>;
+  </div>;
 }
