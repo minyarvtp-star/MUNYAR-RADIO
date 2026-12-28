@@ -17,7 +17,7 @@ app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","no-store");next(
 app.use((_req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("X-Frame-Options","DENY");res.setHeader("Strict-Transport-Security","max-age=31536000; includeSubDomains");res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: stun: turn: turns:; media-src 'self' blob:; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("Permissions-Policy","camera=(), microphone=(self), geolocation=()");res.setHeader("Cross-Origin-Opener-Policy","same-origin");res.setHeader("Cross-Origin-Resource-Policy","same-origin");next();});
 app.use("/api/rooms",rateLimit({windowMs:60_000,max:20,standardHeaders:true,legacyHeaders:false}));
 app.use("/api/admin",rateLimit({windowMs:60_000,max:8,standardHeaders:true,legacyHeaders:false}));
-app.get("/api/health",(_req,res)=>res.json({ok:true,service:"munyar-wave",storage:process.env.DATABASE_URL?"postgres":"ephemeral",mode:"two-person-push-to-talk"}));
+app.get("/api/health",(_req,res)=>res.json({ok:true,service:"munyar-radio",storage:process.env.DATABASE_URL?"postgres":"ephemeral",mode:"two-person-push-to-talk"}));
 app.get("/api/admin/setup-status",setupStatus);
 app.post("/api/admin/setup",setupAdmin);
 app.post("/api/admin/login",loginAdmin);
@@ -95,4 +95,4 @@ wss.on("connection",(ws:WebSocket)=>{
 const heartbeat=setInterval(()=>{for(const client of wss.clients){const socket=client as WebSocket & {isAlive?:boolean};if(socket.isAlive===false){socket.terminate();continue;}socket.isAlive=false;try{socket.ping();}catch{socket.terminate();}}},25_000);
 heartbeat.unref();
 const port=Number(process.env.PORT||8787);
-initDatabase().then(initAdminAuth).then(()=>server.listen(port,"0.0.0.0",()=>console.log("MUNYAR WAVE listening on "+port))).catch(e=>{console.error("MUNYAR WAVE database startup failed",e);process.exit(1);});
+initDatabase().then(initAdminAuth).then(()=>server.listen(port,"0.0.0.0",()=>console.log("MUNYAR RADIO listening on "+port))).catch(e=>{console.error("MUNYAR RADIO database startup failed",e);process.exit(1);});
