@@ -1,10 +1,11 @@
 import {useEffect,useRef,useState} from "react";
+import GroupRadio from "./GroupRadio";
 import {RadioTower,Mic,MicOff,Copy,Power,LockKeyhole,Waves,Volume2,VolumeX,ShieldCheck,Share2,Users,Info,Shield,Activity,Headphones,SlidersHorizontal,UserPlus,} from "lucide-react";
 import type { Room as LiveKitRoom } from "livekit-client";
 async function api(path:string,body?:unknown){const r=await fetch("/api"+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر إتمام العملية");return d;}
 export default function App(){
- const allowedPages=["radio","channels","about","policy"];
- const readPage=()=>{const requested=location.hash.replace("#","");return allowedPages.includes(requested)?requested:"radio";};
+ const allowedPages=["group-radio","radio","channels","about","policy"];
+ const readPage=()=>{const requested=location.hash.replace("#","");return allowedPages.includes(requested)?requested:"group-radio";};
  const[page,setPage]=useState(readPage);
  const go=(next:string)=>{setPage(next);history.replaceState(null,"","#"+next);};
  useEffect(()=>{const sync=()=>setPage(readPage());window.addEventListener("hashchange",sync);return()=>window.removeEventListener("hashchange",sync);},[]);
@@ -99,9 +100,9 @@ export default function App(){
  const releaseTransmit=()=>{vibrate(6);pttHeld.current=false;void liveRoom.current?.localParticipant.setMicrophoneEnabled(false).catch(()=>{});setTransmitting(false);if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:"ptt-release"}));};
  const copy=async()=>{if(!room)return;const invite=location.origin+"/?join="+encodeURIComponent(room.code);try{await navigator.clipboard.writeText(invite);setStatus("تم نسخ رابط الدعوة");}catch{setStatus("تعذر النسخ — انسخ الرمز يدوياً");}};
  const share=async()=>{if(!room)return;const url=location.origin+"/?join="+encodeURIComponent(room.code);if(navigator.share){try{await navigator.share({title:"دعوة إلى MUNYAR RADIO",text:"انضم إلى موجتي الخاصة في MUNYAR RADIO",url});}catch{}}else await copy();};
- return <main className={"app-shell page-"+page}>
+ return page==="group-radio" ? <GroupRadio/> : (<main className={"app-shell page-"+page}>
   <header className="topbar"><div className="brand"><span className="brand-mark"><RadioTower size={22}/></span><div><b>MUNYAR <i>RADIO</i></b><small>DIGITAL PUSH-TO-TALK RADIO</small></div></div><div className="topbar-actions"><span className="privacy-pill"><LockKeyhole size={13}/> اتصال خاص ومؤقت</span></div></header>
-  <nav className="main-nav" aria-label="التنقل الرئيسي">{[{id:"radio",label:"الراديو",icon:RadioTower},{id:"channels",label:"القنوات",icon:Waves},{id:"about",label:"عن الخدمة",icon:Info},{id:"policy",label:"السياسات",icon:Shield}].map(item=><button key={item.id} className={page===item.id?"active":""} onClick={()=>go(item.id)}><item.icon size={15}/>{item.label}</button>)}</nav>
+  <nav className="main-nav" aria-label="التنقل الرئيسي">{[{id:"group-radio",label:"الموجات",icon:Waves},{id:"radio",label:"الراديو الخاص",icon:RadioTower},{id:"channels",label:"القنوات الخاصة",icon:Waves},{id:"about",label:"عن الخدمة",icon:Info},{id:"policy",label:"السياسات",icon:Shield}].map(item=><button key={item.id} className={page===item.id?"active":""} onClick={()=>go(item.id)}><item.icon size={15}/>{item.label}</button>)}</nav>
   {page==="radio"&&<section className="intro"><div className="eyebrow"><span className="live-dot"/> نظام اتصال فوري عبر الإنترنت</div><h1>ابقَ على <em>التردد.</em></h1><p>جهازك اللاسلكي الشخصي. أنشئ قناة، شارك رمزها، وتحدث بلمسة واحدة.</p></section>}
   {page==="channels"&&<section className="page-heading"><span className="eyebrow"><span className="live-dot"/> مركز القنوات</span><h2>أنشئ موجتك أو <em>انضم لقناة</em></h2><p>قنوات مؤقتة وخاصة بين جهازين، دون دليل عام أو حفظ لسجل المحادثات.</p></section>}
   <section className="radio-device">
@@ -145,5 +146,5 @@ export default function App(){
   {error&&page==="radio"&&<div className="error-banner" role="alert">{error}<button onClick={()=>setError("")}>إغلاق</button></div>}
   {page==="radio"&&<div className="feature-strip"><span><LockKeyhole size={14}/> خصوصية القناة</span><span><MicOff size={14}/> دون تسجيل صوت</span><span><Volume2 size={14}/> صوت مباشر</span></div>}
   <footer>© 2026 MUNYAR RADIO <i>•</i> DIGITAL PUSH-TO-TALK RADIO <span className="footer-links"><button onClick={()=>go("policy")}>الخصوصية والشروط</button><button onClick={()=>go("about")}>عن الخدمة</button></span></footer><div ref={audioHost} aria-hidden="true" style={{position:"absolute",width:1,height:1,overflow:"hidden",opacity:0,pointerEvents:"none"}}/>
- </main>;
+ </main>);
 }
