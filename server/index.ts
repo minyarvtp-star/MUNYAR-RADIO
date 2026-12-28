@@ -12,7 +12,7 @@ import {issuePrivateLiveKitToken,isPrivateLiveKitConfigured,setPrivateLiveKitPub
 import {adminSession,initAdminAuth,loginAdmin,logoutAdmin,requireAdmin,setupAdmin,setupStatus} from "./admin-auth";
 import {expireGroupChannels,expireGroupPttLeases,initGroupChannels,createGroupChannel,listPublicChannels,joinGroupChannel,issueGroupLiveKitToken,acquireGroupPtt,renewGroupPtt,releaseGroupPtt,heartbeatGroupMember,getGroupChannelStatus,leaveGroupChannel} from "./group-channels";
 const app=express();app.disable("x-powered-by");app.set("trust proxy",1);
-const allowed=(process.env.APP_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);
+const allowed=[...(process.env.APP_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean),"https://localhost"];
 app.use(cors({origin:(origin,cb)=>{if(!origin||allowed.includes(origin))return cb(null,true);return cb(new Error("Origin not allowed"));}}));
 app.use(express.json({limit:"12kb"}));
 app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
