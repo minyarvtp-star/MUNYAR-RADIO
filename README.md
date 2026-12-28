@@ -1,6 +1,6 @@
 # MUNYAR RADIO
 
-Mobile-first, private two-person walkie-talkie experience built around Push-to-Talk.
+Mobile-first digital walkie-talkie platform for Android and Web, with public and private group channels built around Push-to-Talk.
 
 ## Production service
 
@@ -10,13 +10,17 @@ Mobile-first, private two-person walkie-talkie experience built around Push-to-T
 
 ## Product behavior
 
-- Exactly two participants per temporary radio channel.
-- One person transmits at a time: hold the Push-to-Talk button to send audio; release it to return to listening.
-- Microphone tracks are disabled by default and are enabled only while the connected user is actively pressing PTT.
-- Random channel codes, hashed access tokens, creator-only channel shutdown, one-hour channel expiry, and disconnected-participant cleanup.
-- Authenticated WebSocket control channel for presence and PTT floor arbitration, with bounded exponential reconnection.
-- LiveKit SFU audio transport for private two-person channels. Server-issued room-scoped tokens start with publishing disabled; the server grants microphone-only publishing permission to the current PTT speaker and revokes it on release, interruption, timeout, or disconnect.
-- No group rooms, public room directory, voice archive, or audio recording.
+- Group channels support public discovery and private invite-code access, with a hard limit of 25 participants per channel.
+- Each group channel maps to a dedicated LiveKit SFU room configured with maxParticipants=25.
+- Exactly one participant may transmit at a time. The microphone is disabled by default; hold Push-to-Talk to request the floor and release to return to listening.
+- Group PTT arbitration is database-backed: PostgreSQL row locks serialize competing requests, a 60-second lease bounds transmission, a renewal endpoint keeps an active press alive, and an expiry worker revokes stale microphone publishing permission.
+- Group memberships use random guest identities and hashed member tokens. Heartbeats refresh presence; stale memberships are pruned after 90 seconds.
+- Private group invitations are random codes stored only as SHA-256 hashes in PostgreSQL.
+- Group channels expire after one hour; expired LiveKit rooms are removed by the cleanup worker.
+- Existing private two-person channels remain available as a separate legacy mode during the transition.
+- Microphone tracks are disabled by default and are enabled only while the connected user holds the PTT floor.
+- LiveKit SFU audio transport; server-issued room-scoped tokens start with publishing disabled and the server grants microphone-only publishing permission to the current PTT speaker.
+- No voice archive or audio recording.
 
 ## Environment
 
@@ -63,7 +67,7 @@ Run TypeScript checks, automated tests, and the production build before deployme
 ## Production blockers (must be verified before public launch)
 
 - Verify the existing `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` settings against the intended LiveKit Cloud project. Private audio depends on this service; the app must fail clearly if the credentials or endpoint are invalid.
-- Keep exactly one server instance until the PTT speaker lease is moved to a shared atomic database/Redis lock. The current talk-floor lock is process-local.
+- Keep exactly one server instance until WebSocket presence for the legacy two-person mode is moved to shared infrastructure. Group-channel PTT arbitration is database-backed and shared across instances, but the full group presence and moderation layer still needs production-scale review.
 - The current Render service uses the Free plan. Upgrade to an always-on production plan before a public launch.
 - Complete physical-device audio tests across Wi-Fi/mobile data, backgrounding, Bluetooth routing, packet loss, and network changes. Browser CI cannot prove real microphone/audio behavior.
 - Configure external uptime alerting and review privacy/security policy before inviting the public.
@@ -78,7 +82,7 @@ Run TypeScript checks, automated tests, and the production build before deployme
 
 ## Brand and navigation
 
-The current interface brand is MUNYAR RADIO. Main sections: Radio, Channels, About, Policies, and Admin. Legal copy is an initial operational draft and requires review with the service owner's actual legal identity and contact details before public launch.
+The current interface brand is MUNYAR RADIO. Main user sections: Group Frequencies, Private Radio, About, and Policies. The protected Admin console remains a separate operational surface. Legal copy is an initial operational draft and requires review with the service owner's actual legal identity and contact details before public launch.
 
 
 ## Operational readiness notes
