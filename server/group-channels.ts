@@ -90,7 +90,7 @@ export async function createGroupChannel(input: { name?: string; visibility: "pu
 
 export async function listPublicChannels() {
   const result = await database().query(`
-    SELECT c.id,c.name,c.max_participants,c.expires_at,COUNT(m.id)::int AS participants,
+    SELECT c.id,c.name,c.max_participants,c.expires_at,COUNT(m.id) FILTER (WHERE m.last_seen > now()-interval '90 seconds')::int AS participants,
       (f.speaker_id IS NOT NULL AND f.lease_until > now()) AS busy
     FROM radio.channels c
     LEFT JOIN radio.channel_members m ON m.channel_id=c.id
@@ -115,6 +115,7 @@ export async function joinGroupChannel(input: { channelId?: string; inviteCode?:
       : await client.query("SELECT * FROM radio.channels WHERE id=$1 AND visibility='public' AND expires_at>now() FOR UPDATE",[input.channelId]);
     if (!selector.rowCount) throw new Error("الموجة غير موجودة أو انتهت صلاحيتها");
     channel = selector.rows[0];
+    await client.query("DELETE FROM radio.channel_members WHERE channel_id=$1 AND last_seen<now()-interval '90 seconds'",[channel.id]);
     const count = await client.query("SELECT COUNT(*)::int AS n FROM radio.channel_members WHERE channel_id=$1",[channel.id]);
     if (count.rows[0].n >= MAX_PARTICIPANTS) throw new Error("الموجة مكتملة؛ الحد الأقصى 25 مشاركاً");
     await client.query("INSERT INTO radio.channel_members(id,channel_id,token_hash,role) VALUES($1,$2,$3,'member')",[memberId,channel.id,hash(memberToken)]);
@@ -126,6 +127,18 @@ export async function joinGroupChannel(input: { channelId?: string; inviteCode?:
     client.release();
   }
   return { id: channel.id, name: channel.name, visibility: channel.visibility, maxParticipants: MAX_PARTICIPANTS, memberId, memberToken, expiresAt: new Date(channel.expires_at).toISOString() };
+}
+
+export async function heartbeatGroupMember(channelId: string, memberId: string, memberToken: string) {
+  const result = await database().query(
+    `UPDATE radio.channel_members m SET last_seen=now()
+     FROM radio.channels c
+     WHERE m.channel_id=$1 AND m.id=$2 AND m.token_hash=$3 AND c.id=$1 AND c.expires_at>now()
+     RETURNING m.id`,
+    [channelId,memberId,hash(memberToken)]
+  );
+  if (!result.rowCount) throw new Error("انتهت صلاحية عضوية الموجة");
+  return { alive: true };
 }
 
 export async function issueGroupLiveKitToken(channelId: string, memberId: string, memberToken: string) {
