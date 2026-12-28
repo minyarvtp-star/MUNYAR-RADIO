@@ -48,10 +48,11 @@ app.post("/api/rooms/:code/join", rateLimit({ windowMs: 60_000, limit: 15, stand
   if (!pool || !liveKitConfigured) return res.status(503).json({ error: "Radio service unavailable" });
   const displayName = cleanName(req.body?.displayName);
   if (displayName.length < 2) return res.status(400).json({ error: "Enter a display name of at least 2 characters" });
+  const roomCode = String(req.params.code ?? "").toUpperCase();
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const found = await client.query("SELECT id,livekit_room,expires_at FROM munyar_radio.rooms WHERE room_code=$1 AND status='active' AND expires_at>now() FOR UPDATE", [String(req.params.code).toUpperCase()]);
+    const found = await client.query("SELECT id,livekit_room,expires_at FROM munyar_radio.rooms WHERE room_code=$1 AND status='active' AND expires_at>now() FOR UPDATE", [roomCode]);
     if (!found.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Room not found or expired" }); }
     const room = found.rows[0];
     const active = await client.query("SELECT count(*)::int AS count FROM munyar_radio.participants WHERE room_id=$1 AND left_at IS NULL", [room.id]);
@@ -61,7 +62,7 @@ app.post("/api/rooms/:code/join", rateLimit({ windowMs: 60_000, limit: 15, stand
     await client.query("COMMIT");
     const identity = "p-" + nanoid(12);
     const token = await issueParticipantToken(room.livekit_room, identity, false);
-    res.json({ roomCode: req.params.code.toUpperCase(), participantToken, livekitUrl: config.LIVEKIT_URL, livekitToken: token, expiresAt: room.expires_at, identity });
+    res.json({ roomCode, participantToken, livekitUrl: config.LIVEKIT_URL, livekitToken: token, expiresAt: room.expires_at, identity });
   } catch (error) { await client.query("ROLLBACK"); console.error("room_join_failed", error); res.status(500).json({ error: "Could not join room" }); }
   finally { client.release(); }
 });
