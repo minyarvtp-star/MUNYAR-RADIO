@@ -89,7 +89,7 @@ export default function App(){
   <section className="radio-device">
    <div className="reference-toolbar">
     <button type="button" className="hardware-icon power-icon" aria-label="إنهاء الاتصال" onClick={()=>room?stop():setStatus("الراديو في وضع الاستعداد")}><Power size={24}/></button>
-    <div className="mode-switch" aria-label="وضع الراديو"><span className="mode-active">FREE</span><span>PRO</span></div>
+    <div className="mode-switch" aria-label="قناة خاصة لشخصين"><span className="mode-active">PRIVATE</span><span>2 USERS</span></div>
     <div className="hardware-actions">
      <button type="button" className="hardware-icon" aria-label="فتح إعدادات الراديو" aria-expanded={settingsOpen} aria-controls="radio-settings" onClick={()=>setSettingsOpen(true)}><SlidersHorizontal size={23}/></button>
      <button type="button" className="hardware-icon" aria-label="دعوة مستخدم" onClick={()=>room?void share():go("channels") }><UserPlus size={23}/></button>
@@ -97,10 +97,11 @@ export default function App(){
    </div>
    
    
+   <div className="radio-welcome"><span className="welcome-kicker">MUNYAR RADIO <i/> PRIVATE CONNECTION</span><h1>تواصل <em>بلمسة واحدة</em></h1><p>قناتك الخاصة جاهزة عندما تحتاجها.</p></div>
    <div className="lcd">
     <div className="lcd-head"><span className="standby-label"><i className={rtcConnected?"lcd-led active": "lcd-led"}/>{transmitting?"TRANSMITTING":rtcConnected?"CONNECTED":"STANDBY"}</span><span className="lcd-channel">MUNYAR RADIO</span></div>
     <strong>CH <em>{room?room.code:"F1"}</em></strong>
-    <div className="lcd-foot"><span>RANGE: 500m</span><span className={"signal-bars "+(rtcConnected?"signal-active":"")} aria-label={rtcConnected?"الرابط الصوتي متصل":"لا يوجد اتصال صوتي"} title={networkStats?JSON.stringify(networkStats):"بانتظار قياس جودة الاتصال"}><i/><i/><i/><i/></span></div>
+    <div className="lcd-foot"><span>PRIVATE • 2 USERS</span><span className={"signal-bars "+(rtcConnected?"signal-active":"")} aria-label={rtcConnected?"الرابط الصوتي متصل":"لا يوجد اتصال صوتي"} title={networkStats?JSON.stringify(networkStats):"بانتظار قياس جودة الاتصال"}><i/><i/><i/><i/></span></div>
    </div>
    
    <div className="speaker-row"><div className="speaker-grill" aria-label="شبكة مكبر الصوت">{Array.from({length:5},(_,i)=><span key={i}/>)}</div><div className="volume-control"><button type="button" onClick={()=>setMuted(v=>!v)} aria-label={muted?"إلغاء كتم صوت الاستقبال":"كتم صوت الاستقبال"}>{muted?<VolumeX size={16}/>:<Volume2 size={16}/>}</button><input id="radio-volume" aria-label="مستوى صوت الاستقبال" type="range" min="0" max="1" step="0.05" value={volume} onChange={e=>setVolume(Number(e.target.value))}/><small>VOL</small></div></div>
