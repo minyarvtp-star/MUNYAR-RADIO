@@ -3,11 +3,13 @@ name: Build MUNYAR RADIO Android APK
 on:
   workflow_dispatch:
   push:
-    branches: ["feat/group-radio-channels", "launch/**"]
+    branches: [main]
     paths:
       - "capacitor.config.ts"
       - "package.json"
       - "package-lock.json"
+      - "src/**"
+      - "public/**"
       - ".github/workflows/android-apk.yml"
 
 permissions:
@@ -29,12 +31,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Install dependencies
         run: npm install --include=dev
 
-      - name: Validate web project
+      - name: Validate web project and build native web assets
+        env:
+          VITE_API_BASE_URL: https://munyar-radio-db.onrender.com
+          VITE_APP_BASE_URL: https://munyar-radio-db.onrender.com
         run: |
           npm run typecheck
           npm test
