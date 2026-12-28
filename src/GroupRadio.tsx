@@ -105,6 +105,7 @@ export default function GroupRadio(){
       await request("/channels/"+encodeURIComponent(current.id)+"/ptt/acquire",{method:"POST"},current);
       if(!held.current){await request("/channels/"+encodeURIComponent(current.id)+"/ptt/release",{method:"POST"},current).catch(()=>{});return;}
       await roomRef.current.localParticipant.setMicrophoneEnabled(true);
+      if(!held.current){await roomRef.current.localParticipant.setMicrophoneEnabled(false).catch(()=>{});await request("/channels/"+encodeURIComponent(current.id)+"/ptt/release",{method:"POST"},current).catch(()=>{});return;}
       setTransmitting(true);setSpeakerBusy(false);setStatus("أنت على الهواء — اضغط مطولاً للتحدث");
       renewTimer.current=window.setInterval(()=>{void request("/channels/"+encodeURIComponent(current.id)+"/ptt/renew",{method:"POST"},current).catch(async()=>{await release();setStatus("انتهت مهلة الإرسال");});},20000);
     }catch(e){await release();setTransmitting(false);setSpeakerBusy(true);setStatus(e instanceof Error?e.message:"الموجة مشغولة حالياً");}
