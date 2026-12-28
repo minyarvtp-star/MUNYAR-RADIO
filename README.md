@@ -47,6 +47,15 @@ npm run dev
 
 Client: http://localhost:5173 — API/WebSocket: http://localhost:8787
 
+## Android APK
+
+- The Android app is packaged with Capacitor 7 and uses the same React interface bundled inside the APK; it does not depend on loading the website inside a remote WebView.
+- The native app calls the production API using `VITE_API_BASE_URL=https://munyar-radio-db.onrender.com` and uses `VITE_APP_BASE_URL` for shareable web invitation links. Normal web builds keep same-origin API requests when these variables are unset.
+- Android microphone and audio-routing permissions are added to the generated manifest. The app uses Capacitor's trusted local HTTPS origin (`https://localhost`), which is explicitly allowed by the API and WebSocket origin allowlist.
+- Local Android setup: run `npm install`, set the two Vite environment variables, run `npm run build:web`, then `npx cap add android` once and `npx cap sync android`. Open the project with `npx cap open android` and build from Android Studio, or run `cd android && ./gradlew assembleDebug`.
+- GitHub Actions builds a debug APK after the Android changes reach `main`; download it from the successful **Build MUNYAR RADIO Android APK** workflow run's artifact. The artifact is intended for device testing and is not a Play Store-signed release.
+- The APK build is intentionally tied to the production API origin. Merge/deploy the matching server version before distributing the APK so its group-channel API is available. Production deployment remains controlled by the existing PR review and Render auto-deploy from `main`.
+
 ## Privacy and security
 
 The application does not record or archive audio. Private-channel audio is routed through LiveKit SFU, which processes media packets in transit; the service must not be described as end-to-end encrypted between the two phones. LiveKit access tokens are issued by the app server and grant subscription by default, while microphone publishing is enabled only for the participant holding the PTT floor. Channel codes and hashed access tokens are stored in the `radio` schema; raw room tokens remain in the active browser session and are not stored in PostgreSQL.
