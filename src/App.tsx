@@ -3,7 +3,7 @@ import GroupRadio from "./GroupRadio";
 import {RadioTower,Mic,MicOff,Copy,Power,LockKeyhole,Waves,Volume2,VolumeX,ShieldCheck,Share2,Users,Info,Shield,Activity,Headphones,SlidersHorizontal,UserPlus,} from "lucide-react";
 import type { Room as LiveKitRoom } from "livekit-client";
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\\/$/, "") ?? "";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") ?? "";
 const APP_BASE_URL = (import.meta.env.VITE_APP_BASE_URL as string | undefined)?.replace(/\\/$/, "") ?? "";
 const apiUrl = (path: string) => API_BASE_URL + path;
 const appUrl = () => APP_BASE_URL || location.origin;
