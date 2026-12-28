@@ -3,7 +3,7 @@ import { Activity, LockKeyhole, Mic, MicOff, Plus, RadioTower, RefreshCw, Users,
 import { Room, RoomEvent, Track } from "livekit-client";
 import "./group-radio.css";
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\\/$/, "") ?? "";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") ?? "";
 const apiUrl = (path: string) => API_BASE_URL + path;
 
 type Channel = { id:string; name:string; participants:number; maxParticipants:number; busy:boolean; expiresAt:string };
