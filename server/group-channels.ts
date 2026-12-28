@@ -53,7 +53,6 @@ export async function initGroupChannels() {
   )`);
   await db.query("CREATE INDEX IF NOT EXISTS radio_channels_directory_idx ON radio.channels(visibility,expires_at)");
   await db.query("CREATE INDEX IF NOT EXISTS radio_channel_members_channel_idx ON radio.channel_members(channel_id)");
-  await db.query("DELETE FROM radio.channels WHERE expires_at <= now()");
 }
 
 export async function createGroupChannel(input: { name?: string; visibility: "public" | "private" }) {
