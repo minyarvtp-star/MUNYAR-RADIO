@@ -110,3 +110,71 @@ footer i{font-style:normal;color:#7bd5df}
 
 /* MUNYAR WAVE brand system and multi-page navigation */
 .main-nav{display:flex;gap:6px;overflow-x:auto;padding:12px 0;border-bottom:1px solid #ffffff12;scrollbar-width:none}.main-nav::-webkit-scrollbar{display:none}.main-nav button{flex:1;min-width:max-content;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 11px;border:1px solid transparent;border-radius:11px;background:#10212c;color:#8faab5;font-size:11px;white-space:nowrap}.main-nav button.active{border-color:#3d7c88;background:linear-gradient(145deg,#19414c,#102a36);color:#a7edf0;box-shadow:inset 0 1px #ffffff16}.page-heading{padding:26px 2px 18px}.page-heading h2,.content-page h2{margin:12px 0 7px;font-size:clamp(25px,6vw,35px);line-height:1.45}.page-heading h2 em,.content-page h2 em{font-style:normal;color:#83dce6}.page-heading p,.content-page>p{color:#91a9b5;font-size:13px;line-height:2}.content-page{margin-top:22px;padding:22px 18px;border:1px solid #294653;border-radius:22px;background:linear-gradient(145deg,#132733,#0b1822);box-shadow:0 18px 45px #0004}.page-icon{width:48px;height:48px;display:grid;place-items:center;border:1px solid #3a7580;border-radius:15px;background:#163844;color:#91e1e7}.content-page h3{margin:24px 0 10px;color:#c5e8e9;font-size:15px}.content-page p,.content-page li{color:#a2b7c0;font-size:12px;line-height:2}.content-page ul,.content-page ol{padding-inline-start:22px}.content-page li{padding:3px 0}.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}.info-grid article{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #2c4a57;border-radius:14px;background:#10222d;color:#83dce6}.info-grid article b{color:#e5f4f5;font-size:12px}.info-grid article small{color:#8fa7b2;font-size:10px;line-height:1.8}.policy-note{margin-top:20px;padding:12px;border:1px solid #62563a;border-radius:11px;background:#2a261a;color:#d6c79c!important;font-size:10px!important}.admin-login{display:grid;gap:9px;margin-top:18px;padding:15px;border:1px solid #31515d;border-radius:14px;background:#0e202b}.admin-login label{color:#b7d3dc;font-size:11px}.admin-login input{width:100%;padding:12px;border:1px solid #385562;border-radius:9px;background:#081720;color:#efffff}.admin-login button,.refresh-admin{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px;border:1px solid #3b8b91;border-radius:9px;background:#15505a;color:#eaffff;font-size:12px}.admin-login button:disabled{opacity:.45}.admin-error{color:#ff9fa7!important}.admin-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}.admin-stats article{padding:12px 8px;border:1px solid #31515d;border-radius:12px;background:#10242f;text-align:center}.admin-stats small{display:block;color:#9bb1ba;font-size:10px}.admin-stats strong{display:block;margin-top:6px;color:#8ce3e8;font:700 24px 'Space Grotesk'}.admin-rooms{display:grid;gap:8px}.admin-rooms>div{display:grid;grid-template-columns:1fr auto;gap:5px;padding:12px;border:1px solid #2d4a56;border-radius:11px;background:#0e202a}.admin-rooms b{color:#a4e7e9;font:600 12px 'Space Grotesk'}.admin-rooms span,.admin-rooms small{color:#a0b5bf;font-size:10px}.admin-rooms small{grid-column:1/-1}.refresh-admin{width:100%;margin-top:12px}.footer-links{display:flex;justify-content:center;gap:14px;margin-top:10px}.footer-links button{border:0;background:transparent;color:#87cbd4;font:inherit;font-family:'IBM Plex Sans Arabic';font-size:10px}@media(max-width:430px){.main-nav{gap:4px}.main-nav button{padding:9px 10px;font-size:10px}.content-page{padding:18px 14px}.info-grid{gap:7px}.admin-stats{gap:5px}.admin-stats article{padding:10px 4px}}
+
+
+/* Reference-matched MUNYAR RADIO hardware interface */
+.page-radio{width:100%;max-width:520px;min-height:100svh;padding: max(12px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));}
+.page-radio .topbar,.page-radio .main-nav,.page-radio .intro{display:none}
+html:has(.page-radio),body:has(.page-radio){background:#090909}
+body:has(.page-radio){background-image:radial-gradient(ellipse at 50% 38%,#202020 0%,#111 54%,#070707 100%),repeating-linear-gradient(112deg,#ffffff05 0 1px,transparent 1px 5px)}
+.page-radio .radio-device{display:flex;flex-direction:column;gap:0;overflow:visible;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.page-radio .radio-device:before{display:none}
+.reference-toolbar{display:grid;grid-template-columns:54px 1fr 54px;align-items:start;gap:12px;margin:22px 0 26px}
+.hardware-icon{width:48px;height:48px;display:grid;place-items:center;border:1px solid #373737;border-radius:50%;background:linear-gradient(145deg,#171717,#090909);color:#888;box-shadow:inset 0 1px #ffffff0a,0 4px 12px #0008}
+.hardware-icon:active{transform:scale(.96);color:#f7c600}
+.mode-switch{height:48px;display:flex;align-items:center;justify-content:center;gap:0;padding:4px;border:1px solid #393939;border-radius:28px;background:#101010;box-shadow:inset 0 2px 5px #000}
+.mode-switch span{flex:1;text-align:center;color:#777;font:700 14px 'Space Grotesk';letter-spacing:1.8px}
+.mode-switch .mode-active{align-self:stretch;display:grid;place-items:center;border-radius:24px;background:linear-gradient(180deg,#ffd51a,#eeb800);color:#17120a;box-shadow:0 2px 8px #0008}
+.hardware-actions{display:grid;gap:12px;justify-items:end}
+.hardware-actions .hardware-icon{width:48px;height:48px}
+.page-radio .lcd{margin:0 auto;width:min(100%,390px);min-height:150px;padding:20px 18px 14px;border:1px solid #363636;border-radius:42px;background:linear-gradient(145deg,#171717,#101010 70%,#151515);color:#eee;box-shadow:inset 0 1px #ffffff0a,0 8px 24px #0008}
+.page-radio .lcd:after{display:none}
+.page-radio .lcd-head{color:#d4a32c;font:600 13px 'Space Grotesk';letter-spacing:2px}
+.standby-label{display:flex;align-items:center;gap:10px}
+.lcd-led{width:11px;height:11px;border-radius:50%;background:#d18b27;box-shadow:0 0 12px #e99b2d}
+.lcd-led.active{background:#e7c000;box-shadow:0 0 13px #e7c000}
+.page-radio .lcd-channel{color:#666;font-size:10px}
+.page-radio .lcd strong{padding:7px 0 3px;color:#f2f2f2;font:700 clamp(34px,10vw,51px) 'Space Grotesk';letter-spacing:2px;text-shadow:none}
+.page-radio .lcd strong em{font-style:normal;color:#f5c400}
+.page-radio .lcd-foot{padding-top:7px;border:0;color:#aaa;font:600 13px 'Space Grotesk';letter-spacing:2px}
+.page-radio .signal-bars i{background:#555}
+.page-radio .signal-bars.signal-active i{background:#efc000;box-shadow:0 0 6px #efc00066}
+.frequency-dial{position:relative;width:min(76vw,350px);aspect-ratio:1;margin:28px auto 24px;border:1px solid #292929;border-radius:50%;background:radial-gradient(circle,#191919 0 57%,#111 58% 72%,#090909 73% 100%);box-shadow:0 8px 30px #000b,inset 0 0 0 9px #0d0d0d,inset 0 0 0 11px #252525}
+.frequency-dial:before{content:"";position:absolute;inset:3%;border-radius:50%;background:repeating-conic-gradient(from -2deg,#777 0deg 1deg,transparent 1deg 5.6deg);mask:radial-gradient(circle,transparent 0 73%,#000 74% 79%,transparent 80%)}
+.frequency-dial:after{content:"";position:absolute;top:2.5%;left:calc(50% - 2px);width:4px;height:7%;border-radius:4px;background:#f1c400;box-shadow:0 0 8px #f1c40066}
+.dial-face{position:absolute;inset:19%;display:grid;place-items:start center;border:1px solid #454545;border-radius:50%;background:radial-gradient(circle at 45% 38%,#343434,#242424 58%,#171717);box-shadow:0 12px 28px #000b,inset 0 2px 8px #ffffff12}
+.dial-pointer{width:7px;height:30px;margin-top:9%;border-radius:8px;background:#f4c400;box-shadow:0 0 9px #f4c40055}
+.page-radio .speaker-row{min-height:34px;width:100%;padding:0 2px;margin:0 0 24px;border:1px solid #333;border-radius:8px;background:#111;box-shadow:inset 0 2px 5px #000}
+.page-radio .speaker-grill{display:none}
+.page-radio .volume-control{width:100%;gap:10px;padding:0 10px}
+.page-radio .volume-control button{width:25px;height:25px;border:0;background:transparent;color:#777}
+.page-radio .volume-control input{width:100%;accent-color:#eabd00}
+.page-radio .volume-control small{color:#666}
+.page-radio .device-divider,.page-radio .onair-line{display:none}
+.page-radio .ptt-button{width:min(82vw,250px);min-height:0;aspect-ratio:1;margin:0 auto 16px;gap:10px;border:4px solid #9c7600;border-radius:50%;color:#17130a;background:radial-gradient(circle at 45% 35%,#ffd51a,#eeb900 66%,#c58f00);box-shadow:0 0 0 5px #211b08, inset 0 3px 8px #fff6a0, inset 0 -9px 12px #9b7100,0 12px 24px #000b;touch-action:none}
+.page-radio .ptt-button:not(:disabled):active{transform:scale(.975);box-shadow:0 0 0 5px #211b08,inset 0 5px 12px #8c6400,0 5px 12px #000b}
+.page-radio .ptt-button:disabled{opacity:1;filter:saturate(.72) brightness(.84)}
+.page-radio .ptt-ring{width:58px;height:58px;border:0;background:transparent;color:#17130a}
+.page-radio .ptt-button b{font:700 22px 'Space Grotesk';letter-spacing:5px}
+.page-radio .ptt-button small{color:#3a2c00;font-size:10px;font-weight:700}
+.page-radio .ptt-button.is-transmitting{border-color:#f2cf38;background:radial-gradient(circle at 45% 35%,#ffe77a,#e5a900 68%,#986d00);color:#161006;box-shadow:0 0 0 5px #211b08,0 0 30px #e9b90055,inset 0 3px 8px #fff6a0,inset 0 -9px 12px #8e6200}
+.page-radio .device-message{justify-content:center;min-height:34px;color:#9c9c9c;font-size:11px}
+.page-radio .device-message>span{background:#bd8b24}
+.page-radio .room-actions{grid-template-columns:1fr 1fr 82px;margin-top:8px}
+.page-radio .room-actions button{border-color:#3b3420;background:#17140b;color:#d7bd62}
+.page-radio .room-actions .disconnect{border-color:#633c36;background:#2b1715;color:#f0a8ad}
+.page-radio .connect-grid{margin-top:18px}
+.page-radio .create-card,.page-radio .join-card{border-color:#333;background:linear-gradient(145deg,#171717,#101010)}
+.page-radio .action-icon{border-color:#5b480c;background:#201a08;color:#efc400}
+.page-radio .create-card strong{color:#efc400}
+.page-radio .join-input button{background:#d5a900;color:#161006}
+.page-radio .private-note{border-color:#4d431c;background:#1a170c;color:#e4bd31}
+.page-radio .private-note b{color:#f6edc7}
+.page-radio .private-note small{color:#b5a879}
+.page-radio .feature-strip{color:#777}
+.page-radio .feature-strip svg{color:#d4ad20}
+.page-radio footer{margin-top:18px;border-color:#282828;color:#666}
+.page-radio .error-banner{border-color:#70403b;background:#2a1715}
+@media(min-width:700px){.page-radio{padding-top:24px}.frequency-dial{width:350px}}
+@media(max-height:760px){.reference-toolbar{margin-top:10px;margin-bottom:16px}.page-radio .lcd{min-height:130px}.frequency-dial{width:min(68vw,290px);margin:18px auto}.page-radio .ptt-button{width:min(70vw,210px)}}
+@media(prefers-reduced-motion:reduce){.page-radio .ptt-button.is-transmitting .ptt-ring{animation:none}}
