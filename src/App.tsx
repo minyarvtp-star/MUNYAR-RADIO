@@ -15,6 +15,26 @@ export default function App(){
  const readVibration=()=>{try{return localStorage.getItem("munyar-radio-vibration")!=="0";}catch{return true;}};
  const[volume,setVolume]=useState(readVolume),[muted,setMuted]=useState(readMuted),[vibrationEnabled,setVibrationEnabled]=useState(readVibration),[settingsOpen,setSettingsOpen]=useState(false),[networkStats,setNetworkStats]=useState<ReturnType<typeof summarizeConnectionStats>|null>(null);
  const vibrate=(duration:number)=>{if(!vibrationEnabled)return;try{navigator.vibrate?.(duration);}catch{/* Haptics are optional. */}};
+ useEffect(()=>{
+  const releaseForBackground=()=>{
+   const wasHeld=pttHeld.current;
+   pttHeld.current=false;
+   stream.current?.getAudioTracks().forEach(track=>{track.enabled=false;});
+   if(ws.current?.readyState===WebSocket.OPEN){
+    try{ws.current.send(JSON.stringify({type:"ptt-release"}));}catch{/* The socket may close while the page is backgrounding. */}
+   }
+   if(wasHeld)setTransmitting(false);
+  };
+  const onVisibilityChange=()=>{if(document.visibilityState!=="visible")releaseForBackground();};
+  window.addEventListener("blur",releaseForBackground);
+  window.addEventListener("pagehide",releaseForBackground);
+  document.addEventListener("visibilitychange",onVisibilityChange);
+  return()=>{
+   window.removeEventListener("blur",releaseForBackground);
+   window.removeEventListener("pagehide",releaseForBackground);
+   document.removeEventListener("visibilitychange",onVisibilityChange);
+  };
+ },[]);
  useEffect(()=>{try{localStorage.setItem("munyar-radio-volume",String(volume));localStorage.setItem("munyar-radio-muted",muted?"1":"0");localStorage.setItem("munyar-radio-vibration",vibrationEnabled?"1":"0");}catch{/* Private browsing may disable local storage. */}},[volume,muted,vibrationEnabled]);
  useEffect(()=>{if(!settingsOpen)return;const close=(event:KeyboardEvent)=>{if(event.key==="Escape")setSettingsOpen(false);};window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close);},[settingsOpen]);
  useEffect(()=>{if(audio.current){audio.current.volume=volume;audio.current.muted=muted;}},[volume,muted]);

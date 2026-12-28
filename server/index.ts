@@ -16,6 +16,7 @@ app.use(express.json({limit:"12kb"}));
 app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
 app.use((_req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("X-Frame-Options","DENY");res.setHeader("Strict-Transport-Security","max-age=31536000; includeSubDomains");res.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: stun: turn: turns:; media-src 'self' blob:; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("Permissions-Policy","camera=(), microphone=(self), geolocation=()");res.setHeader("Cross-Origin-Opener-Policy","same-origin");res.setHeader("Cross-Origin-Resource-Policy","same-origin");next();});
 app.use("/api/rooms",rateLimit({windowMs:60_000,max:20,standardHeaders:true,legacyHeaders:false}));
+app.use("/api/ice",rateLimit({windowMs:60_000,max:30,standardHeaders:true,legacyHeaders:false}));
 app.use("/api/admin",rateLimit({windowMs:60_000,max:8,standardHeaders:true,legacyHeaders:false}));
 app.get("/api/health",async(_req,res)=>{try{const database=await checkDatabaseHealth();if(!database.ok)return res.status(503).json({ok:false,service:"munyar-radio",storage:database.mode,mode:"two-person-push-to-talk"});return res.json({ok:true,service:"munyar-radio",storage:database.mode,mode:"two-person-push-to-talk"});}catch(error){console.error("health database check failed",error);return res.status(503).json({ok:false,service:"munyar-radio",storage:"unavailable",mode:"two-person-push-to-talk"});}});
 app.get("/api/admin/setup-status",setupStatus);
@@ -42,7 +43,10 @@ app.get("*",(req,res,next)=>{
 });
 
 
-const server=createServer(app),wss=new WebSocketServer({noServer:true,maxPayload:16384});
+const server=createServer(app),wss=new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false});
+server.requestTimeout=15_000;
+server.headersTimeout=10_000;
+server.keepAliveTimeout=5_000;
 const ipAttempts=new Map<string,{count:number;reset:number}>();
 server.on("upgrade",(req,socket,head)=>{
  const u=new URL(req.url||"/","http://localhost"),origin=req.headers.origin||"",ip=(req.headers["x-forwarded-for"]?.toString().split(",")[0]||req.socket.remoteAddress||"unknown").trim(),now=Date.now();
@@ -54,7 +58,10 @@ server.on("upgrade",(req,socket,head)=>{
 \\r\
 ");socket.destroy();return;}
  if(!attempt||attempt.reset<=now)ipAttempts.set(ip,{count:1,reset:now+60_000});else attempt.count++;
- if(ipAttempts.size>5000)for(const [key,value] of ipAttempts)if(value.reset<=now)ipAttempts.delete(key);
+ if(ipAttempts.size>5000){
+  for(const [key,value] of ipAttempts)if(value.reset<=now)ipAttempts.delete(key);
+  while(ipAttempts.size>5000){const oldest=ipAttempts.keys().next().value;if(oldest===undefined)break;ipAttempts.delete(oldest);}
+ }
  wss.handleUpgrade(req,socket,head,ws=>wss.emit("connection",ws,req));
 });
 wss.on("connection",(ws:WebSocket)=>{
