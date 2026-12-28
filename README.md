@@ -1,6 +1,6 @@
 # MUNYAR RADIO
 
-Mobile-first, private two-person walkie-talkie experience built around Push-to-Talk.
+Mobile-first digital walkie-talkie platform for Android and Web, with public and private group channels built around Push-to-Talk.
 
 ## Production service
 
@@ -10,13 +10,17 @@ Mobile-first, private two-person walkie-talkie experience built around Push-to-T
 
 ## Product behavior
 
-- Exactly two participants per temporary radio channel.
-- One person transmits at a time: hold the Push-to-Talk button to send audio; release it to return to listening.
-- Microphone tracks are disabled by default and are enabled only while the connected user is actively pressing PTT.
-- Random channel codes, hashed access tokens, creator-only channel shutdown, one-hour channel expiry, and disconnected-participant cleanup.
-- Authenticated WebSocket control channel for presence and PTT floor arbitration, with bounded exponential reconnection.
-- LiveKit SFU audio transport for private two-person channels. Server-issued room-scoped tokens start with publishing disabled; the server grants microphone-only publishing permission to the current PTT speaker and revokes it on release, interruption, timeout, or disconnect.
-- No group rooms, public room directory, voice archive, or audio recording.
+- Group channels support public discovery and private invite-code access, with a hard limit of 25 participants per channel.
+- Each group channel maps to a dedicated LiveKit SFU room configured with maxParticipants=25.
+- Exactly one participant may transmit at a time. The microphone is disabled by default; hold Push-to-Talk to request the floor and release to return to listening.
+- Group PTT arbitration is database-backed: PostgreSQL row locks serialize competing requests, a 60-second lease bounds transmission, a renewal endpoint keeps an active press alive, and an expiry worker revokes stale microphone publishing permission.
+- Group memberships use random guest identities and hashed member tokens. Heartbeats refresh presence; stale memberships are pruned after 90 seconds.
+- Private group invitations are random codes stored only as SHA-256 hashes in PostgreSQL.
+- Group channels expire after one hour; expired LiveKit rooms are removed by the cleanup worker.
+- Existing private two-person channels remain available as a separate legacy mode during the transition.
+- Microphone tracks are disabled by default and are enabled only while the connected user holds the PTT floor.
+- LiveKit SFU audio transport; server-issued room-scoped tokens start with publishing disabled and the server grants microphone-only publishing permission to the current PTT speaker.
+- No voice archive or audio recording.
 
 ## Environment
 
@@ -43,6 +47,15 @@ npm run dev
 
 Client: http://localhost:5173 — API/WebSocket: http://localhost:8787
 
+## Android APK
+
+- The Android app is packaged with Capacitor 7 and uses the same React interface bundled inside the APK; it does not depend on loading the website inside a remote WebView.
+- The native app calls the production API using `VITE_API_BASE_URL=https://munyar-radio-db.onrender.com` and uses `VITE_APP_BASE_URL` for shareable web invitation links. Normal web builds keep same-origin API requests when these variables are unset.
+- Android microphone and audio-routing permissions are added to the generated manifest. The app uses Capacitor's trusted local HTTPS origin (`https://localhost`), which is explicitly allowed by the API and WebSocket origin allowlist.
+- Local Android setup: run `npm install`, set the two Vite environment variables, run `npm run build:web`, then `npx cap add android` once and `npx cap sync android`. Open the project with `npx cap open android` and build from Android Studio, or run `cd android && ./gradlew assembleDebug`.
+- GitHub Actions builds a debug APK after the Android changes reach `main`; download it from the successful **Build MUNYAR RADIO Android APK** workflow run's artifact. The artifact is intended for device testing and is not a Play Store-signed release.
+- The APK build is intentionally tied to the production API origin. Merge/deploy the matching server version before distributing the APK so its group-channel API is available. Production deployment remains controlled by the existing PR review and Render auto-deploy from `main`.
+
 ## Privacy and security
 
 The application does not record or archive audio. Private-channel audio is routed through LiveKit SFU, which processes media packets in transit; the service must not be described as end-to-end encrypted between the two phones. LiveKit access tokens are issued by the app server and grant subscription by default, while microphone publishing is enabled only for the participant holding the PTT floor. Channel codes and hashed access tokens are stored in the `radio` schema; raw room tokens remain in the active browser session and are not stored in PostgreSQL.
@@ -63,7 +76,7 @@ Run TypeScript checks, automated tests, and the production build before deployme
 ## Production blockers (must be verified before public launch)
 
 - Verify the existing `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` settings against the intended LiveKit Cloud project. Private audio depends on this service; the app must fail clearly if the credentials or endpoint are invalid.
-- Keep exactly one server instance until the PTT speaker lease is moved to a shared atomic database/Redis lock. The current talk-floor lock is process-local.
+- Keep exactly one server instance until WebSocket presence for the legacy two-person mode is moved to shared infrastructure. Group-channel PTT arbitration is database-backed and shared across instances, but the full group presence and moderation layer still needs production-scale review.
 - The current Render service uses the Free plan. Upgrade to an always-on production plan before a public launch.
 - Complete physical-device audio tests across Wi-Fi/mobile data, backgrounding, Bluetooth routing, packet loss, and network changes. Browser CI cannot prove real microphone/audio behavior.
 - Configure external uptime alerting and review privacy/security policy before inviting the public.
@@ -78,7 +91,7 @@ Run TypeScript checks, automated tests, and the production build before deployme
 
 ## Brand and navigation
 
-The current interface brand is MUNYAR RADIO. Main sections: Radio, Channels, About, Policies, and Admin. Legal copy is an initial operational draft and requires review with the service owner's actual legal identity and contact details before public launch.
+The current interface brand is MUNYAR RADIO. Main user sections: Group Frequencies, Private Radio, About, and Policies. The protected Admin console remains a separate operational surface. Legal copy is an initial operational draft and requires review with the service owner's actual legal identity and contact details before public launch.
 
 
 ## Operational readiness notes
