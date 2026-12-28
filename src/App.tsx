@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {RadioTower,Signal,Mic,MicOff,Copy,Power,LockKeyhole,Waves,Volume2,VolumeX,ShieldCheck,Share2,Users,Wifi,Info,Shield,Activity,Headphones,SlidersHorizontal,UserPlus,} from "lucide-react";
+import {RadioTower,Mic,MicOff,Copy,Power,LockKeyhole,Waves,Volume2,VolumeX,ShieldCheck,Share2,Users,Info,Shield,Activity,Headphones,SlidersHorizontal,UserPlus,} from "lucide-react";
 import {summarizeConnectionStats} from "./lib/connection-quality";
 async function api(path:string,body?:unknown){const r=await fetch("/api"+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر إتمام العملية");return d;}
 export default function App(){
