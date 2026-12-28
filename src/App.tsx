@@ -78,7 +78,7 @@ export default function App(){
     <div className="mode-switch" aria-label="وضع الراديو"><span className="mode-active">FREE</span><span>PRO</span></div>
     <div className="hardware-actions">
      <button type="button" className="hardware-icon" aria-label="إعدادات الصوت" onClick={()=>document.getElementById("radio-volume")?.focus()}><SlidersHorizontal size={23}/></button>
-     <button type="button" className="hardware-icon" aria-label="دعوة مستخدم" onClick={()=>room?void share():setStatus("أنشئ قناة أولاً لدعوة مستخدم")}><UserPlus size={23}/></button>
+     <button type="button" className="hardware-icon" aria-label="دعوة مستخدم" onClick={()=>room?void share():go("channels") }><UserPlus size={23}/></button>
     </div>
    </div>
    
@@ -92,7 +92,7 @@ export default function App(){
    <div className="speaker-row"><div className="speaker-grill" aria-label="شبكة مكبر الصوت">{Array.from({length:5},(_,i)=><span key={i}/>)}</div><div className="volume-control"><button type="button" onClick={()=>setMuted(v=>!v)} aria-label={muted?"إلغاء كتم صوت الاستقبال":"كتم صوت الاستقبال"}>{muted?<VolumeX size={16}/>:<Volume2 size={16}/>}</button><input id="radio-volume" aria-label="مستوى صوت الاستقبال" type="range" min="0" max="1" step="0.05" value={volume} onChange={e=>setVolume(Number(e.target.value))}/><small>VOL</small></div></div>
    <div className="device-divider"/>
    <div className="onair-line"><span className={transmitting?"onair-active":""}/><b>{transmitting?"ON AIR — أنت تتحدث":peerTalking?"ON AIR — الطرف الآخر يتحدث":rtcConnected?"القناة متصلة وجاهزة":"وضع الاستعداد"}</b><small><Users size={13}/> {room?(peer?"2 / 2":"1 / 2"):"0 / 2"}</small></div>
-   <button aria-label="اضغط مطولاً للتحدث" className={"ptt-button "+(transmitting?"is-transmitting":"")} disabled={!room||!rtcConnected||peerTalking} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);requestTransmit();}} onPointerUp={releaseTransmit} onPointerCancel={releaseTransmit} onLostPointerCapture={releaseTransmit} onContextMenu={e=>e.preventDefault()}><span className="ptt-ring"><Mic size={27}/></span><b>{transmitting?"أنت على الهواء":peerTalking?"الطرف الآخر يتحدث":"اضغط مطولاً للتحدث"}</b><small>{peerTalking?"انتظر حتى ينتهي الطرف الآخر":rtcConnected?"اترك الزر للعودة إلى الاستماع":"يتفعّل زر الإرسال بعد اتصال الطرفين"}</small></button>
+   <button aria-label="اضغط مطولاً للتحدث" className={"ptt-button "+(transmitting?"is-transmitting":"")} disabled={!room||!rtcConnected||peerTalking} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);requestTransmit();}} onPointerUp={releaseTransmit} onPointerCancel={releaseTransmit} onLostPointerCapture={releaseTransmit} onContextMenu={e=>e.preventDefault()}><span className="ptt-ring"><Mic size={27}/></span><b>{transmitting?"TALK":peerTalking?"BUSY":"TALK"}</b><small>{peerTalking?"انتظر حتى ينتهي الطرف الآخر":rtcConnected?"اضغط مطولاً للتحدث":"أنشئ قناة أو انضم إلى قناة"}</small></button>
    <div className="device-message"><span className={rtcConnected?"message-ok":""}/>{status}</div>
    {room&&<div className="room-actions"><button onClick={()=>void share()}><Share2 size={16}/> مشاركة الدعوة</button><button onClick={()=>void copy()}><Copy size={16}/> نسخ الرابط</button><button className="disconnect" onClick={stop}><Power size={16}/> إنهاء</button></div>}
   </section>
