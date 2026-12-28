@@ -1,0 +1,29 @@
+name: MUNYAR RADIO v2 CI
+on:
+  pull_request:
+    paths:
+      - "rebuild/**"
+      - ".github/workflows/radio-v2.yml"
+  push:
+    branches:
+      - "rebuild/munyar-radio-v2"
+    paths:
+      - "rebuild/**"
+      - ".github/workflows/radio-v2.yml"
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rebuild
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: rebuild/package-lock.json
+      - run: npm install
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
