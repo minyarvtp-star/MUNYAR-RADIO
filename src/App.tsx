@@ -62,7 +62,7 @@ export default function App(){
   instance.on(RoomEvent.Reconnecting,()=>setStatus("انقطع الصوت مؤقتاً — جارٍ إعادة الاتصال"));
   instance.on(RoomEvent.Reconnected,()=>setStatus("عاد اتصال الصوت"));
   instance.on(RoomEvent.Disconnected,()=>{rtcReady.current=false;setRtcConnected(false);setTransmitting(false);setStatus("انقطع اتصال الصوت");});
-  await instance.connect(liveData.url,liveData.token);await instance.localParticipant.setMicrophoneEnabled(false);liveRoom.current=instance;rtcReady.current=true;setRtcConnected(true);
+  liveRoom.current=instance;await instance.connect(liveData.url,liveData.token);await instance.localParticipant.setMicrophoneEnabled(false);rtcReady.current=true;setRtcConnected(true);
  const openSignal=(active:{code:string;participantId:string;token:string})=>{
   const protocol=location.protocol==="https:"?"wss":"ws";
   const socket=new WebSocket(protocol+"://"+location.host+"/signal");
