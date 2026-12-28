@@ -8,7 +8,11 @@
     "build": "npm install --include=dev && tsc --noEmit && npm test && vite build && tsup server/index.ts --format esm --platform node --out-dir dist-server --external express,cors,ws,zod,nanoid,livekit-server-sdk",
     "start": "node dist-server/index.js",
     "test": "NODE_ENV=test vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:web": "vite build",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "android:open": "cap open android"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",
@@ -24,7 +28,9 @@
     "pg": "^8.13.1",
     "express-rate-limit": "^7.5.0",
     "livekit-client": "^2.26.3",
-    "livekit-server-sdk": "^2.21.0"
+    "livekit-server-sdk": "^2.21.0",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/android": "^7.6.11"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
@@ -39,7 +45,8 @@
     "vite": "^6.0.7",
     "vitest": "^5.1.2",
     "tsup": "^8.3.5",
-    "@types/pg": "^8.11.10"
+    "@types/pg": "^8.11.10",
+    "@capacitor/cli": "^7.6.11"
   },
   "overrides": {
     "esbuild": "^0.28.2"
