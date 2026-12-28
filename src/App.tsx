@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import {RadioTower,Signal,Mic,MicOff,Copy,Power,LockKeyhole,Waves,Volume2,VolumeX,ShieldCheck,Share2,Users,Wifi,Info,Shield,Activity,Headphones,} from "lucide-react";
+import {RadioTower,Mic,MicOff,Copy,Power,LockKeyhole,Waves,Volume2,VolumeX,ShieldCheck,Share2,Users,Info,Shield,Activity,Headphones,SlidersHorizontal,UserPlus,} from "lucide-react";
 import {summarizeConnectionStats} from "./lib/connection-quality";
 async function api(path:string,body?:unknown){const r=await fetch("/api"+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر إتمام العملية");return d;}
 export default function App(){
@@ -73,13 +73,26 @@ export default function App(){
   {page==="radio"&&<section className="intro"><div className="eyebrow"><span className="live-dot"/> نظام اتصال فوري عبر الإنترنت</div><h1>ابقَ على <em>التردد.</em></h1><p>جهازك اللاسلكي الشخصي. أنشئ قناة، شارك رمزها، وتحدث بلمسة واحدة.</p></section>}
   {page==="channels"&&<section className="page-heading"><span className="eyebrow"><span className="live-dot"/> مركز القنوات</span><h2>أنشئ موجتك أو <em>انضم لقناة</em></h2><p>قنوات مؤقتة وخاصة بين جهازين، دون دليل عام أو حفظ لسجل المحادثات.</p></section>}
   <section className="radio-device">
-   <div className="device-top"><div className="device-label"><span className="mini-led"/><b>MR–01</b><small>DUAL BAND DIGITAL</small></div><div className="device-status"><span className={rtcConnected?"led-on":""}/>{rtcConnected?"CONNECTED":room?"STANDBY":"POWER READY"}</div></div>
-   <div className="antenna-line"><span/><span/><span/></div>
-   <div className="lcd"><div className="lcd-head"><span><Wifi size={13}/> SECURE FREQUENCY</span><span>CH 02</span></div><strong>{room?room.code:"MR • • • •"}</strong><div className="lcd-foot"><span><Signal size={14}/>{rtcConnected?(networkStats?`${networkStats.quality==="excellent"?"إشارة ممتازة":networkStats.quality==="good"?"إشارة جيدة":networkStats.quality==="poor"?"إشارة ضعيفة":"قياس الإشارة"}${networkStats.latencyMs===null?"":` • ${networkStats.latencyMs}ms`}`:"جارٍ قياس الجودة"):peer?"تم رصد الطرف الآخر":"بانتظار الاتصال"}</span><span className={"signal-bars "+(rtcConnected?"signal-active":"")} aria-label={rtcConnected?"الرابط الصوتي متصل":"لا يوجد اتصال صوتي"}><i/><i/><i/><i/></span></div></div>
-   <div className="speaker-row"><div className="speaker-grill" aria-label="شبكة مكبر الصوت">{Array.from({length:5},(_,i)=><span key={i}/>)}</div><div className="volume-control"><button type="button" onClick={()=>setMuted(v=>!v)} aria-label={muted?"إلغاء كتم صوت الاستقبال":"كتم صوت الاستقبال"}>{muted?<VolumeX size={16}/>:<Volume2 size={16}/>}</button><input aria-label="مستوى صوت الاستقبال" type="range" min="0" max="1" step="0.05" value={volume} onChange={e=>setVolume(Number(e.target.value))}/><small>VOL</small></div></div>
+   <div className="reference-toolbar">
+    <button type="button" className="hardware-icon power-icon" aria-label="إنهاء الاتصال" onClick={()=>room?stop():setStatus("الراديو في وضع الاستعداد")}><Power size={24}/></button>
+    <div className="mode-switch" aria-label="وضع الراديو"><span className="mode-active">FREE</span><span>PRO</span></div>
+    <div className="hardware-actions">
+     <button type="button" className="hardware-icon" aria-label="إعدادات الصوت" onClick={()=>document.getElementById("radio-volume")?.focus()}><SlidersHorizontal size={23}/></button>
+     <button type="button" className="hardware-icon" aria-label="دعوة مستخدم" onClick={()=>room?void share():go("channels") }><UserPlus size={23}/></button>
+    </div>
+   </div>
+   
+   
+   <div className="lcd">
+    <div className="lcd-head"><span className="standby-label"><i className={rtcConnected?"lcd-led active": "lcd-led"}/>{transmitting?"TRANSMITTING":rtcConnected?"CONNECTED":"STANDBY"}</span><span className="lcd-channel">MUNYAR RADIO</span></div>
+    <strong>CH <em>{room?room.code:"F1"}</em></strong>
+    <div className="lcd-foot"><span>RANGE: 500m</span><span className={"signal-bars "+(rtcConnected?"signal-active":"")} aria-label={rtcConnected?"الرابط الصوتي متصل":"لا يوجد اتصال صوتي"}><i/><i/><i/><i/></span></div>
+   </div>
+   <div className="frequency-dial" aria-hidden="true"><div className="dial-face"><span className="dial-pointer"/></div></div>
+   <div className="speaker-row"><div className="speaker-grill" aria-label="شبكة مكبر الصوت">{Array.from({length:5},(_,i)=><span key={i}/>)}</div><div className="volume-control"><button type="button" onClick={()=>setMuted(v=>!v)} aria-label={muted?"إلغاء كتم صوت الاستقبال":"كتم صوت الاستقبال"}>{muted?<VolumeX size={16}/>:<Volume2 size={16}/>}</button><input id="radio-volume" aria-label="مستوى صوت الاستقبال" type="range" min="0" max="1" step="0.05" value={volume} onChange={e=>setVolume(Number(e.target.value))}/><small>VOL</small></div></div>
    <div className="device-divider"/>
    <div className="onair-line"><span className={transmitting?"onair-active":""}/><b>{transmitting?"ON AIR — أنت تتحدث":peerTalking?"ON AIR — الطرف الآخر يتحدث":rtcConnected?"القناة متصلة وجاهزة":"وضع الاستعداد"}</b><small><Users size={13}/> {room?(peer?"2 / 2":"1 / 2"):"0 / 2"}</small></div>
-   <button className={"ptt-button "+(transmitting?"is-transmitting":"")} disabled={!room||!rtcConnected||peerTalking} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);requestTransmit();}} onPointerUp={releaseTransmit} onPointerCancel={releaseTransmit} onLostPointerCapture={releaseTransmit} onContextMenu={e=>e.preventDefault()}><span className="ptt-ring"><Mic size={27}/></span><b>{transmitting?"أنت على الهواء":peerTalking?"الطرف الآخر يتحدث":"اضغط مطولاً للتحدث"}</b><small>{peerTalking?"انتظر حتى ينتهي الطرف الآخر":rtcConnected?"اترك الزر للعودة إلى الاستماع":"يتفعّل زر الإرسال بعد اتصال الطرفين"}</small></button>
+   <button aria-label="اضغط مطولاً للتحدث" className={"ptt-button "+(transmitting?"is-transmitting":"")} disabled={!room||!rtcConnected||peerTalking} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);requestTransmit();}} onPointerUp={releaseTransmit} onPointerCancel={releaseTransmit} onLostPointerCapture={releaseTransmit} onContextMenu={e=>e.preventDefault()}><span className="ptt-ring"><Mic size={27}/></span><b>{transmitting?"TALK":peerTalking?"BUSY":"TALK"}</b><small>{peerTalking?"انتظر حتى ينتهي الطرف الآخر":rtcConnected?"اضغط مطولاً للتحدث":"أنشئ قناة أو انضم إلى قناة"}</small></button>
    <div className="device-message"><span className={rtcConnected?"message-ok":""}/>{status}</div>
    {room&&<div className="room-actions"><button onClick={()=>void share()}><Share2 size={16}/> مشاركة الدعوة</button><button onClick={()=>void copy()}><Copy size={16}/> نسخ الرابط</button><button className="disconnect" onClick={stop}><Power size={16}/> إنهاء</button></div>}
   </section>
