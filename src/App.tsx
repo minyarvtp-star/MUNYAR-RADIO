@@ -2,7 +2,12 @@ import {useEffect,useRef,useState} from "react";
 import GroupRadio from "./GroupRadio";
 import {RadioTower,Mic,MicOff,Copy,Power,LockKeyhole,Waves,Volume2,VolumeX,ShieldCheck,Share2,Users,Info,Shield,Activity,Headphones,SlidersHorizontal,UserPlus,} from "lucide-react";
 import type { Room as LiveKitRoom } from "livekit-client";
-async function api(path:string,body?:unknown){const r=await fetch("/api"+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر إتمام العملية");return d;}
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\\/$/, "") ?? "";
+const APP_BASE_URL = (import.meta.env.VITE_APP_BASE_URL as string | undefined)?.replace(/\\/$/, "") ?? "";
+const apiUrl = (path: string) => API_BASE_URL + path;
+const appUrl = () => APP_BASE_URL || location.origin;
+async function api(path:string,body?:unknown){const r=await fetch(apiUrl("/api"+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.error||"تعذر إتمام العملية");return d;}
 export default function App(){
  const allowedPages=["group-radio","radio","channels","about","policy"];
  const readPage=()=>{const requested=location.hash.replace("#","");return allowedPages.includes(requested)?requested:"group-radio";};
@@ -50,10 +55,10 @@ export default function App(){
  
  useEffect(()=>{const invited=new URLSearchParams(location.search).get("join");if(invited)setCode(invited.toUpperCase());return()=>{intentionalStop.current=true;if(reconnectTimer.current!==null)window.clearTimeout(reconnectTimer.current);ws.current?.close();void liveRoom.current?.disconnect();liveRoom.current=null;};},[]);
  const unlockAudio=()=>{playbackUnlocked.current=true;const elements=audioHost.current?.querySelectorAll("audio")||[];elements.forEach(element=>{element.muted=muted;element.volume=volume;void element.play().then(()=>setAudioEnabled(true)).catch(()=>setStatus("تعذر تشغيل صوت الاستقبال — اضغط مجدداً للسماح به"));});if(liveRoom.current){void liveRoom.current.startAudio().then(()=>{setAudioEnabled(true);setStatus("صوت الاستقبال مفعّل");}).catch(()=>setStatus("تم طلب تفعيل الصوت — اسمح بتشغيل الصوت من المتصفح"));}else setStatus("سيبدأ صوت الاستقبال عند اتصال الطرف الآخر");};
- const stop=()=>{intentionalStop.current=true;playbackUnlocked.current=false;setAudioEnabled(false);if(reconnectTimer.current!==null)window.clearTimeout(reconnectTimer.current);reconnectAttempts.current=0;pttHeld.current=false;void liveRoom.current?.localParticipant.setMicrophoneEnabled(false).catch(()=>{});if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:"ptt-release"}));if(room)void fetch("/api/rooms/"+encodeURIComponent(room.code),{method:"DELETE",headers:{"x-room-token":room.token}}).catch(()=>{});ws.current?.close();ws.current=null;void liveRoom.current?.disconnect();liveRoom.current=null;setRoom(null);setPeer(false);setPeerTalking(false);rtcReady.current=false;setRtcConnected(false);setTransmitting(false);setStatus("تم إنهاء الاتصال");};
+ const stop=()=>{intentionalStop.current=true;playbackUnlocked.current=false;setAudioEnabled(false);if(reconnectTimer.current!==null)window.clearTimeout(reconnectTimer.current);reconnectAttempts.current=0;pttHeld.current=false;void liveRoom.current?.localParticipant.setMicrophoneEnabled(false).catch(()=>{});if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:"ptt-release"}));if(room)void fetch(apiUrl("/api/rooms/"+encodeURIComponent(room.code),{method:"DELETE",headers:{"x-room-token":room.token}}).catch(()=>{});ws.current?.close();ws.current=null;void liveRoom.current?.disconnect();liveRoom.current=null;setRoom(null);setPeer(false);setPeerTalking(false);rtcReady.current=false;setRtcConnected(false);setTransmitting(false);setStatus("تم إنهاء الاتصال");};
  const connect=async(input:string,create:boolean)=>{let allocated:{code:string;token:string}|null=null;setBusy(true);setError("");try{
   intentionalStop.current=false;reconnectAttempts.current=0;const d=await api(create?"/rooms":"/rooms/join",create?{}:{code:input.trim().toUpperCase()});allocated={code:d.code,token:d.token};const active={code:d.code,participantId:d.participantId,token:d.token};setRoom(active);setStatus("تم حجز القناة — بانتظار الطرف الآخر");
-  const tokenResponse=await fetch("/api/rooms/"+encodeURIComponent(d.code)+"/livekit-token",{method:"POST",headers:{"x-room-token":d.token},cache:"no-store"});const liveData=await tokenResponse.json();if(!tokenResponse.ok)throw new Error(liveData.error||"تعذر تهيئة الصوت الآمن");
+  const tokenResponse=await fetch(apiUrl("/api/rooms/"+encodeURIComponent(d.code)+"/livekit-token"),{method:"POST",headers:{"x-room-token":d.token},cache:"no-store"});const liveData=await tokenResponse.json();if(!tokenResponse.ok)throw new Error(liveData.error||"تعذر تهيئة الصوت الآمن");
   const {Room,RoomEvent,Track}=await import("livekit-client");const instance=new Room({adaptiveStream:true,dynacast:false});
   instance.on(RoomEvent.TrackSubscribed,(track)=>{if(track.kind!==Track.Kind.Audio)return;const element=track.attach();element.autoplay=true;element.setAttribute("playsinline","true");element.volume=volume;element.muted=muted;audioHost.current?.appendChild(element);if(playbackUnlocked.current)void element.play().then(()=>setAudioEnabled(true)).catch(()=>setStatus("اضغط «تفعيل الصوت» للسماح بالاستقبال"));});
   instance.on(RoomEvent.TrackUnsubscribed,(track)=>{track.detach().forEach(element=>element.remove());if(!audioHost.current?.querySelector("audio"))setAudioEnabled(false);});
@@ -66,7 +71,7 @@ export default function App(){
   liveRoom.current=instance;await instance.connect(liveData.url,liveData.token);await instance.localParticipant.setMicrophoneEnabled(false);rtcReady.current=true;setRtcConnected(true);
  const openSignal=(active:{code:string;participantId:string;token:string})=>{
   const protocol=location.protocol==="https:"?"wss":"ws";
-  const socket=new WebSocket(protocol+"://"+location.host+"/signal");
+  const signalUrl=new URL("/signal",API_BASE_URL||location.origin);signalUrl.protocol=protocol==="https"?"wss:":"ws:";const socket=new WebSocket(signalUrl.toString());
   ws.current=socket;
   socket.onmessage=async ev=>{
    let m:any;try{m=JSON.parse(ev.data);}catch{return;}
@@ -94,12 +99,12 @@ export default function App(){
   };
  };
   openSignal(active);
- }catch(e){intentionalStop.current=true;if(reconnectTimer.current!==null)window.clearTimeout(reconnectTimer.current);if(allocated){void fetch("/api/rooms/"+encodeURIComponent(allocated.code),{method:"DELETE",headers:{"x-room-token":allocated.token}}).catch(()=>{});ws.current?.close();void liveRoom.current?.disconnect();liveRoom.current=null;ws.current=null;setRoom(null);setPeer(false);setRtcConnected(false);setTransmitting(false);}setError(e instanceof Error?e.message:"حدث خطأ غير متوقع");}finally{setBusy(false);}};
+ }catch(e){intentionalStop.current=true;if(reconnectTimer.current!==null)window.clearTimeout(reconnectTimer.current);if(allocated){void fetch(apiUrl("/api/rooms/"+encodeURIComponent(allocated.code),{method:"DELETE",headers:{"x-room-token":allocated.token}}).catch(()=>{});ws.current?.close();void liveRoom.current?.disconnect();liveRoom.current=null;ws.current=null;setRoom(null);setPeer(false);setRtcConnected(false);setTransmitting(false);}setError(e instanceof Error?e.message:"حدث خطأ غير متوقع");}finally{setBusy(false);}};
  useEffect(()=>{if(inviteHandled.current)return;const invited=new URLSearchParams(location.search).get("join");if(!invited)return;const normalized=invited.trim().toUpperCase();if(!normalized)return;inviteHandled.current=true;setCode(normalized);history.replaceState(null,"",location.pathname+location.hash);void connect(normalized,false);},[]);
  const requestTransmit=()=>{if(!room||!rtcReady.current||ws.current?.readyState!==WebSocket.OPEN||pttHeld.current)return;vibrate(12);unlockAudio();pttHeld.current=true;setStatus("جارٍ حجز حق الإرسال…");ws.current.send(JSON.stringify({type:"ptt-request"}));};
  const releaseTransmit=()=>{vibrate(6);pttHeld.current=false;void liveRoom.current?.localParticipant.setMicrophoneEnabled(false).catch(()=>{});setTransmitting(false);if(ws.current?.readyState===WebSocket.OPEN)ws.current.send(JSON.stringify({type:"ptt-release"}));};
- const copy=async()=>{if(!room)return;const invite=location.origin+"/?join="+encodeURIComponent(room.code);try{await navigator.clipboard.writeText(invite);setStatus("تم نسخ رابط الدعوة");}catch{setStatus("تعذر النسخ — انسخ الرمز يدوياً");}};
- const share=async()=>{if(!room)return;const url=location.origin+"/?join="+encodeURIComponent(room.code);if(navigator.share){try{await navigator.share({title:"دعوة إلى MUNYAR RADIO",text:"انضم إلى موجتي الخاصة في MUNYAR RADIO",url});}catch{}}else await copy();};
+ const copy=async()=>{if(!room)return;const invite=appUrl()+"/?join="+encodeURIComponent(room.code);try{await navigator.clipboard.writeText(invite);setStatus("تم نسخ رابط الدعوة");}catch{setStatus("تعذر النسخ — انسخ الرمز يدوياً");}};
+ const share=async()=>{if(!room)return;const url=appUrl()+"/?join="+encodeURIComponent(room.code);if(navigator.share){try{await navigator.share({title:"دعوة إلى MUNYAR RADIO",text:"انضم إلى موجتي الخاصة في MUNYAR RADIO",url});}catch{}}else await copy();};
  return page==="group-radio" ? <GroupRadio/> : (<main className={"app-shell page-"+page}>
   <header className="topbar"><div className="brand"><span className="brand-mark"><RadioTower size={22}/></span><div><b>MUNYAR <i>RADIO</i></b><small>DIGITAL PUSH-TO-TALK RADIO</small></div></div><div className="topbar-actions"><span className="privacy-pill"><LockKeyhole size={13}/> اتصال خاص ومؤقت</span></div></header>
   <nav className="main-nav" aria-label="التنقل الرئيسي">{[{id:"group-radio",label:"الموجات",icon:Waves},{id:"radio",label:"الراديو الخاص",icon:RadioTower},{id:"channels",label:"القنوات الخاصة",icon:Waves},{id:"about",label:"عن الخدمة",icon:Info},{id:"policy",label:"السياسات",icon:Shield}].map(item=><button key={item.id} className={page===item.id?"active":""} onClick={()=>go(item.id)}><item.icon size={15}/>{item.label}</button>)}</nav>
