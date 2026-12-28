@@ -90,7 +90,7 @@ export default function AdminApp(){
     </article>)}</div>:<div className="empty-state"><DoorOpen size={27}/><b>لا توجد قنوات نشطة حالياً</b><span>ستظهر القنوات هنا عند إنشائها.</span></div>}
    </section>
    <section className="privacy-panel"><ShieldCheck size={19}/><div><b>حدود الوصول والخصوصية</b><p>تعرض هذه اللوحة بيانات تشغيلية فقط. لا تعرض المحادثات الصوتية أو تسجلها، ولا تجمع الموقع الدقيق أو بيانات GPS. لا تعرض عناوين IP أو هوية الشبكة في هذه النسخة. بيانات القنوات مؤقتة وتخضع لانتهاء صلاحيتها.</p></div></section>
-   <footer className="admin-footer">MUNYAR WAVE ADMIN • جلسة المسؤول محفوظة في الذاكرة المؤقتة لهذه الصفحة فقط.</footer>
+   <footer className="admin-footer">MUNYAR RADIO ADMIN • جلسة المسؤول محفوظة في الذاكرة المؤقتة لهذه الصفحة فقط.</footer>
   </section>}
  </main>;
 }
