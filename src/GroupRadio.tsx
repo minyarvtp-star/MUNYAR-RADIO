@@ -3,13 +3,16 @@ import { Activity, LockKeyhole, Mic, MicOff, Plus, RadioTower, RefreshCw, Users,
 import { Room, RoomEvent, Track } from "livekit-client";
 import "./group-radio.css";
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\\/$/, "") ?? "";
+const apiUrl = (path: string) => API_BASE_URL + path;
+
 type Channel = { id:string; name:string; participants:number; maxParticipants:number; busy:boolean; expiresAt:string };
 type Membership = { id:string; name:string; visibility:"public"|"private"; memberId:string; memberToken:string; maxParticipants:number; expiresAt:string; inviteCode?:string|null };
 const request = async <T,>(path:string, options:RequestInit = {}, credentials?:{memberId:string;memberToken:string}):Promise<T> => {
   const headers = new Headers(options.headers);
   headers.set("Content-Type","application/json");
   if(credentials){headers.set("x-member-id",credentials.memberId);headers.set("x-member-token",credentials.memberToken);}
-  const response = await fetch("/api"+path,{...options,headers});
+  const response = await fetch(apiUrl("/api"+path,{...options,headers});
   if(response.status===204)return undefined as T;
   const data = await response.json();
   if(!response.ok)throw new Error(data.error||"تعذر إتمام العملية");
