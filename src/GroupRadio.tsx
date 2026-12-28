@@ -12,7 +12,7 @@ const request = async <T,>(path:string, options:RequestInit = {}, credentials?:{
   const headers = new Headers(options.headers);
   headers.set("Content-Type","application/json");
   if(credentials){headers.set("x-member-id",credentials.memberId);headers.set("x-member-token",credentials.memberToken);}
-  const response = await fetch(apiUrl("/api"+path,{...options,headers});
+  const response = await fetch(apiUrl("/api"+path),{...options,headers});
   if(response.status===204)return undefined as T;
   const data = await response.json();
   if(!response.ok)throw new Error(data.error||"تعذر إتمام العملية");
