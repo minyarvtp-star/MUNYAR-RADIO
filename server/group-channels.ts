@@ -129,6 +129,24 @@ export async function joinGroupChannel(input: { channelId?: string; inviteCode?:
   return { id: channel.id, name: channel.name, visibility: channel.visibility, maxParticipants: MAX_PARTICIPANTS, memberId, memberToken, expiresAt: new Date(channel.expires_at).toISOString() };
 }
 
+export async function getGroupChannelStatus(channelId: string, memberId: string, memberToken: string) {
+  const result = await database().query(
+    `SELECT c.max_participants,c.expires_at,
+      (SELECT COUNT(*)::int FROM radio.channel_members active
+       WHERE active.channel_id=c.id AND active.last_seen>now()-interval '90 seconds') AS participants,
+      (f.speaker_id IS NOT NULL AND f.lease_until>now()) AS busy,
+      (f.speaker_id=$2 AND f.lease_until>now()) AS is_you_talking
+     FROM radio.channels c
+     JOIN radio.channel_members m ON m.channel_id=c.id
+     LEFT JOIN radio.ptt_floor f ON f.channel_id=c.id
+     WHERE c.id=$1 AND m.id=$2 AND m.token_hash=$3 AND c.expires_at>now()`,
+    [channelId,memberId,hash(memberToken)]
+  );
+  if (!result.rowCount) throw new Error("انتهت صلاحية عضوية الموجة");
+  const row=result.rows[0];
+  return { participants: row.participants, maxParticipants: row.max_participants, busy: row.busy, isYouTalking: row.is_you_talking, expiresAt: new Date(row.expires_at).toISOString() };
+}
+
 export async function heartbeatGroupMember(channelId: string, memberId: string, memberToken: string) {
   const result = await database().query(
     `UPDATE radio.channel_members m SET last_seen=now()
