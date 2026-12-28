@@ -179,3 +179,23 @@ body:has(.page-radio){background-image:radial-gradient(ellipse at 50% 38%,#20202
 @media(min-width:700px){.page-radio{padding-top:24px}.frequency-dial{width:350px}}
 @media(max-height:760px){.reference-toolbar{margin-top:10px;margin-bottom:16px}.page-radio .lcd{min-height:130px}.frequency-dial{width:min(68vw,290px);margin:18px auto}.page-radio .ptt-button{width:min(44vw,260px)}}
 @media(prefers-reduced-motion:reduce){.page-radio .ptt-button.is-transmitting .ptt-ring{animation:none}}
+
+/* Exact-reference mode: keep the home screen focused on the radio hardware. */
+.page-radio .connect-grid,.page-radio .private-note,.page-radio .onair-line,
+.page-radio .device-message,.page-radio .feature-strip,.page-radio footer{display:none!important}
+.page-radio .radio-device{min-height:calc(100svh - 42px)}
+.page-radio .ptt-button{width:min(43vw,330px);min-width:220px;gap:8px}
+.page-radio .ptt-button b{font-size:20px;letter-spacing:5px}
+.page-radio .ptt-button small{display:none}
+.page-radio .ptt-ring{width:54px;height:54px}
+.page-radio .reference-toolbar{grid-template-columns:54px minmax(150px,1fr) 54px;align-items:start}
+.page-radio .hardware-actions{grid-template-columns:48px;grid-template-rows:48px 48px}
+.page-radio .lcd{margin-top:0}
+.page-radio .frequency-dial{margin-top:30px;margin-bottom:24px}
+.page-radio .speaker-row{margin-bottom:24px}
+.page-radio .room-actions{margin-top:12px}
+@media(max-width:420px){
+ .page-radio{padding-left:15px;padding-right:15px}
+ .page-radio .ptt-button{width:min(43vw,250px);min-width:205px}
+ .page-radio .frequency-dial{width:min(76vw,350px)}
+}
