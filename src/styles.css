@@ -352,3 +352,81 @@ button{touch-action:manipulation}
 .settings-privacy svg{flex:none;color:#d7b52a}
 @media(min-width:700px){.settings-backdrop{place-items:center}.radio-settings{border-radius:22px}}
 @media(prefers-reduced-motion:reduce){.settings-backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+
+/* MUNYAR RADIO — refined user-first home layout */
+.page-radio .radio-device{min-height:0;display:flex;flex-direction:column}
+.page-radio .reference-toolbar{margin:14px 0 18px;align-items:center}
+.page-radio .mode-switch{max-width:230px;width:100%;height:42px;padding:3px}
+.page-radio .mode-switch span{font-size:10px;letter-spacing:1.1px}
+.page-radio .mode-switch .mode-active{padding:0 13px}
+.page-radio .radio-welcome{margin:0 2px 18px;text-align:right}
+.radio-welcome .welcome-kicker{display:inline-flex;align-items:center;gap:8px;color:#a98c37;font:700 9px Roboto,system-ui,sans-serif;letter-spacing:1.35px}
+.radio-welcome .welcome-kicker i{width:6px;height:6px;border-radius:50%;background:#e8bd27;box-shadow:0 0 9px #e8bd2777}
+.radio-welcome h1{margin:8px 0 3px;color:#f2f0e9;font-size:clamp(23px,6vw,30px);font-weight:800;line-height:1.45}
+.radio-welcome h1 em{font-style:normal;color:#f1c72b}
+.radio-welcome p{margin:0;color:#929087;font-size:11px;line-height:1.8}
+.page-radio .lcd{width:100%;min-height:126px;padding:16px 17px 12px;border-radius:24px}
+.page-radio .lcd-head{font-size:10px;letter-spacing:1.1px}
+.page-radio .lcd strong{padding:7px 0 1px;font-size:clamp(31px,8vw,43px)}
+.page-radio .lcd-foot{padding-top:5px;font-size:10px;letter-spacing:1px}
+.page-radio .speaker-row{margin:12px 0 14px;min-height:40px;border-radius:12px}
+.page-radio .volume-control{gap:11px;padding:0 8px}
+.page-radio .volume-control button{width:30px;height:30px}
+.page-radio .volume-control small{font-size:9px;letter-spacing:1px}
+.page-radio .device-divider{display:block;width:100%;height:1px;margin:2px 0 12px;border:0;background:linear-gradient(90deg,transparent,#4a4125,transparent)}
+.page-radio .onair-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 1px 12px;color:#bdb9ad}
+.page-radio .onair-line>span{width:8px;height:8px;flex:none;border-radius:50%;background:#777}
+.page-radio .onair-line>span.onair-active{background:#e8c52b;box-shadow:0 0 10px #e8c52b}
+.page-radio .onair-line b{flex:1;font-size:11px;font-weight:600}
+.page-radio .onair-line small{display:flex;align-items:center;gap:5px;color:#b9a45b;font-size:10px;white-space:nowrap}
+.page-radio .ptt-button{width:clamp(142px,38vw,190px);margin:0 auto 8px;gap:5px;border-width:3px;box-shadow:0 0 0 4px #211b08,inset 0 3px 8px #fff6a0,inset 0 -7px 10px #997000,0 8px 18px #0009}
+.page-radio .ptt-ring{width:42px;height:42px}
+.page-radio .ptt-ring svg{width:23px;height:23px}
+.page-radio .ptt-button b{font-size:18px;letter-spacing:3px}
+.page-radio .ptt-button small{display:block;max-width:145px;color:#493800;font-size:9px;line-height:1.5;letter-spacing:0}
+.page-radio .ptt-button:disabled{filter:saturate(.62) brightness(.78)}
+.page-radio .device-message{display:flex;align-items:center;justify-content:center;gap:7px;min-height:29px;margin:0 0 8px;color:#aaa18a;font-size:10px;text-align:center}
+.page-radio .device-message>span{width:6px;height:6px;flex:none;border-radius:50%;background:#8a7131}
+.page-radio .device-message>span.message-ok{background:#d9b92d;box-shadow:0 0 8px #d9b92d88}
+.page-radio .connect-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0 0}
+.page-radio .create-card,.page-radio .join-card{min-height:150px;padding:14px;border-radius:17px;box-shadow:inset 0 1px #ffffff0a,0 9px 20px #0005}
+.page-radio .create-card{align-items:flex-start;text-align:right}
+.page-radio .create-card b,.page-radio .join-card b{font-size:12px}
+.page-radio .create-card small,.page-radio .join-card small{min-height:38px;font-size:10px;line-height:1.65}
+.page-radio .action-icon{width:34px;height:34px;margin-bottom:9px;border-radius:11px}
+.page-radio .create-card strong{font-size:10px}
+.page-radio .join-input{gap:5px}
+.page-radio .join-input input{min-width:0;padding:9px 6px;font-size:9px}
+.page-radio .join-input button{padding:0 9px;font-size:10px}
+.page-radio .private-note{display:flex;align-items:center;margin:12px 0 0;padding:12px;border-radius:14px}
+.page-radio .private-note b{font-size:11px}
+.page-radio .private-note small{font-size:9px}
+.page-radio .room-actions{margin:12px 0 0;gap:7px}
+.page-radio .room-actions button{min-height:42px;border-radius:12px;font-size:10px}
+.page-radio .feature-strip{display:flex;justify-content:space-around;gap:8px;margin:17px 0 12px;padding:12px 4px;border-top:1px solid #28251a;border-bottom:1px solid #28251a;font-size:9px}
+.page-radio footer{display:block;margin-top:14px;padding-top:12px;font-size:8px}
+.page-radio .error-banner{margin-top:12px}
+@media(max-width:370px){
+ .page-radio{padding-left:12px;padding-right:12px}
+ .page-radio .connect-grid{gap:7px}
+ .page-radio .create-card,.page-radio .join-card{padding:10px;min-height:148px}
+ .page-radio .join-input{flex-wrap:wrap}
+ .page-radio .join-input button{min-height:31px}
+ .page-radio .ptt-button{width:148px}
+ .page-radio .reference-toolbar{grid-template-columns:44px minmax(0,1fr) 44px;gap:7px}
+ .page-radio .hardware-icon,.page-radio .hardware-actions .hardware-icon{width:42px;height:42px;min-width:42px}
+ .page-radio .hardware-actions{grid-template-columns:42px;grid-template-rows:42px 42px}
+}
+@media(min-width:520px){
+ .page-radio .connect-grid{gap:13px}
+ .page-radio .create-card,.page-radio .join-card{min-height:158px;padding:17px}
+}
+@media(max-height:690px){
+ .page-radio .radio-welcome{margin-bottom:10px}
+ .page-radio .lcd{min-height:112px}
+ .page-radio .ptt-button{width:136px}
+ .page-radio .ptt-ring{width:35px;height:35px}
+ .page-radio .ptt-button small{display:block}
+ .page-radio .feature-strip{margin:10px 0 8px}
+}
