@@ -22,6 +22,7 @@ export default function GroupRadio(){
   const [busy,setBusy]=useState(false);
   const [transmitting,setTransmitting]=useState(false);
   const [speakerBusy,setSpeakerBusy]=useState(false);
+  const [participantCount,setParticipantCount]=useState(0);
   const [status,setStatus]=useState("اختر موجة للانضمام أو أنشئ موجتك");
   const [error,setError]=useState("");
   const [name,setName]=useState("موجة جديدة");
@@ -112,6 +113,11 @@ export default function GroupRadio(){
   };
 
   useEffect(()=>{void refresh();const timer=window.setInterval(()=>{void refresh();},8000);return()=>window.clearInterval(timer);},[refresh]);
+  useEffect(()=>{
+    if(!membership)return;
+    const poll=async()=>{try{const state=await request<{participants:number;busy:boolean;isYouTalking:boolean}>("/channels/"+encodeURIComponent(membership.id)+"/status",{},membership);setParticipantCount(state.participants);setSpeakerBusy(state.busy&&!state.isYouTalking);}catch{/* A transient poll failure must not interrupt the active audio session. */}};
+    void poll();const timer=window.setInterval(()=>{void poll();},2500);return()=>window.clearInterval(timer);
+  },[membership]);
   useEffect(()=>()=>{if(heartbeatTimer.current!==null)window.clearInterval(heartbeatTimer.current);if(renewTimer.current!==null)window.clearInterval(renewTimer.current);void roomRef.current?.localParticipant.setMicrophoneEnabled(false).catch(()=>{});void roomRef.current?.disconnect();},[]);
   useEffect(()=>{const onHide=()=>{if(document.visibilityState!=="visible"&&held.current)void release();};document.addEventListener("visibilitychange",onHide);window.addEventListener("blur",onHide);return()=>{document.removeEventListener("visibilitychange",onHide);window.removeEventListener("blur",onHide);};},[release]);
 
@@ -123,7 +129,7 @@ export default function GroupRadio(){
       {channels.length===0?<div className="group-empty"><Waves size={25}/><b>لا توجد موجات عامة حالياً</b><small>أنشئ موجة جديدة وابدأ البث مع أصدقائك.</small></div>:channels.map(channel=><article className="group-channel" key={channel.id}><div className="group-channel-icon"><RadioTower size={20}/></div><div className="group-channel-info"><b>{channel.name}</b><small>{channel.participants}/{channel.maxParticipants} مشاركاً • {channel.busy?"على الهواء":"متاحة للتحدث"}</small></div><button disabled={busy||channel.participants>=channel.maxParticipants} onClick={()=>void join(channel.id)}>{channel.participants>=channel.maxParticipants?"مكتملة":"دخول"}</button></article>)}
       </section></>:<section className="group-active">
       <div className="group-active-top"><span className="group-state-dot"/> متصل بالموجة</div>
-      <div className="group-frequency"><small>{membership.visibility==="private"?"PRIVATE CHANNEL":"PUBLIC CHANNEL"}</small><strong>{membership.name}</strong><span><Users size={15}/> حتى {membership.maxParticipants} مشاركاً</span></div>
+      <div className="group-frequency"><small>{membership.visibility==="private"?"PRIVATE CHANNEL":"PUBLIC CHANNEL"}</small><strong>{membership.name}</strong><span><Users size={15}/> {participantCount}/{membership.maxParticipants} مشاركاً</span></div>
       <div className="group-speaker-state"><Activity size={17}/>{transmitting?"أنت تتحدث الآن":speakerBusy?"الموجة مشغولة — حاول لاحقاً":"أنت في وضع الاستماع"}</div>
       <button className={"group-ptt "+(transmitting?"active":"")} disabled={busy} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);void press();}} onPointerUp={()=>void release()} onPointerCancel={()=>void release()} onLostPointerCapture={()=>{if(held.current)void release();}} onContextMenu={e=>e.preventDefault()}><Mic size={30}/><b>{transmitting?"تتحدث الآن":"اضغط مطولاً للتحدث"}</b><small>حرر الزر للعودة إلى الاستماع</small></button>
       <div className="group-status">{status}</div>
